@@ -1,0 +1,64 @@
+{
+ "schema": "mwf.preregistration/1",
+ "written": "2026-11-28T15:15:28+00:00",
+ "model_version": "1.0.0",
+ "stages": {
+  "dev": [
+   "2000-01-01",
+   "2014-12-31"
+  ],
+  "test": [
+   "2015-01-01",
+   null
+  ],
+  "hist": [
+   "1936-01-01",
+   "1999-12-31"
+  ]
+ },
+ "config": {
+  "gp_kernel": "rq",
+  "gp_time_kernel": "matern12",
+  "rule": "lowest average CRPS rank across dev tasks; ties by mean skill vs naive"
+ },
+ "benchmarks_best_simple": {
+  "BAA10Y-chg-h1": "garch",
+  "BAA10Y-chg-h21": "garch",
+  "BAA10Y-chg-h5": "garch",
+  "BRENT-chg-h1": "rolling",
+  "BRENT-chg-h21": "rolling",
+  "BRENT-chg-h5": "rolling",
+  "EQ-chg-h1": "garch",
+  "EQ-chg-h21": "garch",
+  "EQ-chg-h5": "garch",
+  "EQ-rv-h21": "ar",
+  "EQ-rv-h5": "ar",
+  "EQ-rv-h63": "ar",
+  "HH-chg-h1": "garch",
+  "HH-chg-h5": "garch",
+  "SPX-chg-h21": "garch",
+  "SPX-rv-h21": "ar",
+  "UST10Y-chg-h1": "garch",
+  "UST10Y-chg-h21": "garch",
+  "UST10Y-chg-h5": "garch",
+  "UST2Y-chg-h1": "garch",
+  "UST2Y-chg-h21": "rolling",
+  "UST2Y-chg-h5": "rolling",
+  "HH-chg-h21": "garch",
+  "semis": "ols",
+  "roa": "ols"
+ },
+ "hypotheses": {
+  "H1": "gp CRPS < pre-registered best simple model, one-sided DM, Holm across tasks (test family; history family separately)",
+  "H1b": "gp vs blr, two-sided DM, Holm",
+  "H2": "exploratory: kernel-rank stability dev vs test",
+  "H3": "gp+aci |cov90-0.90|<=0.025 on >=80% of time-series tasks; fewer Kupiec rejections than gp",
+  "H4": "vol-rule onsets, history+test: 8-week pre-onset rise in log sd (garch, gp, hetgp, blr, naive, gp epistemic), one-sided, Holm; AUC vs realized-vol benchmark",
+  "H5": "history stage primary, test confirms sign: vt:garch>constant (one-sided), vt:gp vs vt:garch, kelly:gp vs vt:gp (two-sided), Holm",
+  "O1": "SPX-rv-h21: iv_cal < blr (one-sided DM)",
+  "O2": "RND coverage/PIT tests",
+  "O3": "RND vs garch two-sided DM",
+  "P1": "semis guided: guidance+cp < gp (one-sided)",
+  "P2": "panels: gp vs blr (two-sided)"
+ }
+}

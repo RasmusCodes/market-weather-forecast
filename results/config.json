@@ -1,0 +1,87 @@
+{
+ "gp_kernel": "rq",
+ "gp_time_kernel": "matern12",
+ "rule": "lowest average CRPS rank across dev tasks; ties by mean skill vs naive",
+ "selected_at": "2026-11-28T15:05:48+00:00",
+ "gp_summary": [
+  {
+   "kernel": "rq",
+   "avg_rank": 2.217391304347826,
+   "mean_skill": 0.006273124407256953,
+   "wins": 12,
+   "n_tasks": 23
+  },
+  {
+   "kernel": "matern12",
+   "avg_rank": 3.4782608695652173,
+   "mean_skill": -0.00541450096197642,
+   "wins": 5,
+   "n_tasks": 23
+  },
+  {
+   "kernel": "rbf+linear",
+   "avg_rank": 3.739130434782609,
+   "mean_skill": -0.01535899455324777,
+   "wins": 2,
+   "n_tasks": 23
+  },
+  {
+   "kernel": "matern32",
+   "avg_rank": 3.782608695652174,
+   "mean_skill": -0.011164927297058517,
+   "wins": 2,
+   "n_tasks": 23
+  },
+  {
+   "kernel": "matern52",
+   "avg_rank": 3.869565217391304,
+   "mean_skill": -0.014304308698497883,
+   "wins": 1,
+   "n_tasks": 23
+  },
+  {
+   "kernel": "rbf",
+   "avg_rank": 3.9130434782608696,
+   "mean_skill": -0.024971626804864283,
+   "wins": 1,
+   "n_tasks": 23
+  }
+ ],
+ "gp_time_summary": [
+  {
+   "kernel": "matern12",
+   "avg_rank": 1.0666666666666667,
+   "mean_skill": -0.02733852158087001,
+   "wins": 14,
+   "n_tasks": 15
+  },
+  {
+   "kernel": "rq",
+   "avg_rank": 1.9333333333333333,
+   "mean_skill": -0.16100763975023583,
+   "wins": 1,
+   "n_tasks": 15
+  },
+  {
+   "kernel": "matern32",
+   "avg_rank": 3.0,
+   "mean_skill": -0.38071348995482407,
+   "wins": 0,
+   "n_tasks": 15
+  },
+  {
+   "kernel": "matern52",
+   "avg_rank": 4.0,
+   "mean_skill": -0.569409543171962,
+   "wins": 0,
+   "n_tasks": 15
+  },
+  {
+   "kernel": "rbf",
+   "avg_rank": 5.0,
+   "mean_skill": -0.7953937535891584,
+   "wins": 0,
+   "n_tasks": 15
+  }
+ ]
+}
