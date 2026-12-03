@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/RasmusCodes/market-weather-forecast/schemas/forecast_row.schema.json",
+  "title": "One out-of-sample predictive distribution (row of results/exports/forecasts/<task>_<stage>.csv)",
+  "type": "object",
+  "required": ["experiment_id", "task", "model", "origin", "mean", "std"],
+  "properties": {
+    "experiment_id": {"type": "string"},
+    "task": {"type": "string"},
+    "model": {"type": "string"},
+    "origin": {"type": "string", "format": "date", "description": "forecast made at this day's close"},
+    "target_end": {"type": ["string", "null"], "format": "date", "description": "last day of the target window"},
+    "mean": {"type": "number"},
+    "std": {"type": "number", "minimum": 0},
+    "q0.025": {"type": "number"}, "q0.050": {"type": "number"}, "q0.250": {"type": "number"},
+    "q0.500": {"type": "number"}, "q0.750": {"type": "number"}, "q0.950": {"type": "number"}, "q0.975": {"type": "number"},
+    "y": {"type": ["number", "null"], "description": "realised target (null while not yet realised)"},
+    "pit": {"type": ["number", "null"], "minimum": 0, "maximum": 1},
+    "crps": {"type": ["number", "null"], "minimum": 0}
+  }
+}

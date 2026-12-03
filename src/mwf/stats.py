@@ -157,16 +157,21 @@ def sharpe(r, periods_per_year: float = 52.0) -> float:
     return float(r.mean() / sd * math.sqrt(periods_per_year)) if sd > 0 else float("nan")
 
 
-def stationary_bootstrap_indices(n: int, mean_block: float, rng: np.random.Generator) -> np.ndarray:
-    """One stationary-bootstrap resample of 0..n-1 (geometric block lengths, wrap-around)."""
-    p = 1.0 / mean_block
-    idx = np.empty(n, dtype=int)
-    idx[0] = rng.integers(n)
-    jumps = rng.random(n) < p
-    starts = rng.integers(n, size=n)
-    for t in range(1, n):
-        idx[t] = starts[t] if jumps[t] else (idx[t - 1] + 1) % n
-    return idx
+def stationary_bootstrap_indices(n: int, mean_block: float, rng: np.random.Generator, size: int | None = None) -> np.ndarray:
+    """Stationary-bootstrap resamples of 0..n-1 (Politis & Romano 1994): geometric block lengths, wrap-around.
+
+    At each step a new block starts with probability 1/mean_block (always at t = 0) at a uniform
+    random position; otherwise the index advances by one. Vectorised: for every t find the last
+    block start s <= t, then idx_t = (start_s + t - s) mod n. Returns shape (n,) or (size, n).
+    """
+    B = 1 if size is None else int(size)
+    t = np.arange(n)
+    jumps = rng.random((B, n)) < (1.0 / mean_block)
+    jumps[:, 0] = True
+    starts = rng.integers(n, size=(B, n))
+    last = np.maximum.accumulate(np.where(jumps, t, 0), axis=1)
+    idx = (np.take_along_axis(starts, last, axis=1) + (t - last)) % n
+    return idx[0] if size is None else idx
 
 
 def bootstrap_sharpe_diff(r1, r2, periods_per_year: float = 52.0, n_boot: int = 2000,
@@ -180,10 +185,20 @@ def bootstrap_sharpe_diff(r1, r2, periods_per_year: float = 52.0, n_boot: int = 
     est = sharpe(r1, periods_per_year) - sharpe(r2, periods_per_year)
     rng = np.random.default_rng(seed)
     diffs = np.empty(n_boot)
-    for b in range(n_boot):
-        i = stationary_bootstrap_indices(n, mean_block, rng)
-        diffs[b] = sharpe(r1[i], periods_per_year) - sharpe(r2[i], periods_per_year)
+    ann = math.sqrt(periods_per_year)
+    done = 0
+    while done < n_boot:                         # chunks keep memory bounded (chunk x n indices)
+        m = min(500, n_boot - done)
+        I = stationary_bootstrap_indices(n, mean_block, rng, size=m)
+        a, b = r1[I], r2[I]
+        sa, sb = a.std(axis=1, ddof=1), b.std(axis=1, ddof=1)
+        with np.errstate(invalid="ignore", divide="ignore"):
+            diffs[done:done + m] = a.mean(axis=1) / sa * ann - b.mean(axis=1) / sb * ann
+        done += m
+    diffs = np.where(np.isfinite(diffs), diffs, 0.0)
     centred = diffs - diffs.mean()
     p = float(np.mean(np.abs(centred) >= abs(est)))
+    p_greater = float(np.mean(centred >= est))          # H0: diff <= 0 against diff > 0
     lo, hi = np.quantile(diffs, [0.025, 0.975])
-    return {"diff": float(est), "ci_low": float(lo), "ci_high": float(hi), "pvalue": p, "n": int(n)}
+    return {"diff": float(est), "ci_low": float(lo), "ci_high": float(hi), "pvalue": p, "p_greater": p_greater,
+            "n": int(n)}

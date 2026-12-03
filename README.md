@@ -1,21 +1,119 @@
 # Market Weather Forecast
 
-A probabilistic forecasting laboratory: a forecast should say not only what might happen but how
-uncertain that is. Linear and Bayesian regression, Gaussian processes (kernels, composition,
-hyperparameter optimisation, heteroscedastic noise), GARCH, AR models and conformal prediction are
-implemented from scratch in NumPy/SciPy, checked against scikit-learn, statsmodels, arch and MAPIE,
-and evaluated walk-forward on real data: equity returns and realized volatility, Treasury yields,
-credit spreads, commodities, semiconductor revenue growth and S&P 500 earnings, with implied
-volatility and option-implied distributions as market benchmarks.
+**A probabilistic forecasting laboratory.** A weather forecast says "70% chance of rain", not "it will
+rain". This lab asks the same of market forecasts: every model returns a full predictive distribution,
+and models are judged on how good and how honest their uncertainty is.
 
-**Status of this commit: pre-registration.** The development stage (2000-2014) is complete and the
-hypotheses, benchmarks and frozen configuration for the holdout stages are in
-[docs/PREREGISTRATION.md](docs/PREREGISTRATION.md). Holdout results, the full documentation and the
-research terminal follow in later commits.
+* **From scratch, then checked:** linear and Bayesian regression, kernels (RBF, Matérn, rational
+  quadratic, periodic, linear, sums and products), Gaussian-process regression with marginal-likelihood
+  optimisation and a heteroscedastic variant, AR, GARCH, EWMA, split and adaptive conformal prediction,
+  proper scoring rules and forecast tests — NumPy/SciPy implementations verified against scikit-learn,
+  statsmodels, arch and MAPIE (134 tests, no data needed).
+* **Real data, walk-forward, pre-registered:** US equity returns and realized volatility (1926-2026),
+  2- and 10-year Treasury yields, the Baa credit spread, Brent and Henry Hub, S&P 500 implied volatility
+  and option-implied (risk-neutral) distributions, semiconductor revenue growth vs company guidance,
+  and S&P 500 earnings. Kernels and benchmarks were chosen on 2000-2014; hypotheses were
+  [registered](docs/PREREGISTRATION.md) in commit [6852f40](https://github.com/RasmusCodes/market-weather-forecast/commit/6852f407e2f3b0915c5837a9079cd664d754d0ba)
+  before the 2015-2026 and 1936-1999 holdouts were run.
+* **A research terminal in the browser** with a live GP explorer on real yields and prices, kernel and
+  GP-mechanics visualisations, conformal and Breeden-Litzenberger demos and every result —
+  [rasmuscodes.github.io/projects/market-weather/](https://rasmuscodes.github.io/projects/market-weather/).
+
+## What the holdout says
+
+Full write-up: [reports/RESULTS.md](reports/RESULTS.md).
+
+1. **GPs rarely beat simple models.** Against each task's registered best simple model, the GP won on 3
+   of 25 holdout tasks, all variance forecasts (equity 5-day realized variance +8.8% CRPS); against the
+   corrected GARCH only the 5-day variance win survives. On every change/return task — rates, credit,
+   oil, gas, equities — GARCH's volatility dynamics beat the GP's flexible mean.
+2. **GP posterior variance is not risk.** It is epistemic: it grows where inputs are unfamiliar, not when
+   markets get noisy. Raw GP 90% intervals failed Kupiec's test on 13 of 23 tasks.
+3. **Conformal prediction fixes average coverage, not conditional coverage.** Adaptive conformal intervals
+   around the GP were within 2.5 points of 90% on 21 of 23 tasks, but misses still clustered in volatile weeks.
+4. **Uncertainty rises before stress — mostly in volatility models.** GARCH and heteroscedastic-GP
+   uncertainty rose in the 8 weeks before 42 stress onsets; the GP's epistemic part rose slightly; none
+   added meaningful early warning beyond trailing realized volatility.
+5. **No sizing edge.** Volatility targeting cut drawdowns but not the Sharpe ratio; sizing on GP means hurt.
+6. **Markets and managers know things histories don't.** Calibrated implied volatility beat every
+   statistical variance model (9.4% CRPS); the risk-neutral density beat GARCH for 21-day S&P returns
+   (3.2%) while being miscalibrated as a probability statement; company revenue guidance with conformal
+   intervals beat the GP by 66%.
+
+## Repository
 
 ```
-python -m venv .venv && .venv/Scripts/pip install -e ".[dev]"
-pytest
+src/mwf/            from-scratch engine and research code
+  linalg.py kernels.py gp.py hetgp.py linear.py bayes.py timeseries.py conformal.py
+  distributions.py scoring.py stats.py              predictive distributions, proper scores, tests
+  data/ features.py walkforward.py forecasters.py   data registry + provenance, point-in-time features, engine, model zoo
+  panel.py panel_eval.py options.py evaluate.py     panels, risk-neutral densities, scoring
+  research/stress.py research/sizing.py             RQ4 and RQ5
+  export.py api.py cli.py                            exports, optional HTTP API, `mwf` command
+scripts/            pipeline steps (below)
+tests/              134 tests: library comparisons, synthetic known answers, look-ahead checks
+docs/math/          nine chapters of derivations with figures   docs/PREREGISTRATION.md  docs/DATA.md
+docs/API.md         interfaces and output schemas               docs/EXPERIMENT_LOG.md   bugs and deviations
+reports/RESULTS.md  findings                                     results/  metrics, hypotheses, exports (derived only)
+web/                research terminal (vanilla ES modules + vendored Plotly 4.1.1, no build step)
+schemas/            JSON Schemas of the exported rows          rts.yaml  manifest for the Rasmus Quant platform
 ```
 
-MIT licence. Licensed data (WRDS, Moody's) are never part of the repository.
+## Learn the mathematics
+
+Start with [docs/math/README.md](docs/math/README.md): linear regression and HAC standard errors,
+Bayesian regression (conjugate, evidence, weight vs function space), kernels (spectral view, composition,
+gradients), Gaussian processes (conditioning, Cholesky, OU = AR(1)), the marginal likelihood and its
+gradient, conformal prediction (rank proof, ACI guarantee), GARCH and AR forecast variances, proper
+scoring rules and Diebold-Mariano, and option-implied densities. Each chapter derives the equations,
+points to the implementation, states what it was checked against and to what tolerance, and lists the
+assumptions that break in markets.
+
+## Reproduce
+
+```bash
+python -m venv .venv && . .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -r requirements.txt && pip install --no-deps -e .
+pytest                                                 # no data needed
+mwf demo                                               # synthetic walk-forward with known parameters
+
+python scripts/build_data.py                           # open data is fetched if not found locally
+python scripts/run_walkforward.py --stage dev --suite main --workers 4
+python scripts/run_walkforward.py --stage dev --suite kernels --workers 4
+python scripts/run_panels.py --stage dev
+python scripts/select_config.py                        # frozen kernels -> results/config.json
+python scripts/run_walkforward.py --stage test --suite main --workers 4
+python scripts/run_walkforward.py --stage hist --suite main --workers 3
+python scripts/run_panels.py --stage test
+python scripts/evaluate_stage.py --stage dev           # and --stage test, --stage hist
+python scripts/run_hypotheses.py                       # pre-registered tests
+python scripts/export_all.py && python scripts/make_figures.py
+```
+
+The full pipeline takes about 1.5 hours on 4 cores. Licensed inputs (OptionMetrics, Cboe, Compustat via
+WRDS; Moody's via FRED) are read from local copies and never committed; without them the tasks that
+need them are skipped. Research terminal: `python -m http.server -d web` and open the printed address.
+
+## Data and publication rule
+
+Open sources (US Treasury, EIA, SEC filings) may appear row by row; the Fama/French file only as derived
+aggregates; licensed series only as derived statistics (scores, coverage, PIT histograms). Every processed
+table carries provenance (source, licence, input hashes, build time). See [docs/DATA.md](docs/DATA.md).
+
+## Outputs and integration
+
+`results/metrics/<stage>_main.csv` and `_panels.csv`, `results/hypotheses/holdout_results.json`,
+`results/exports/*.csv|json` (experiment ids `mwf:<stage>:<task>:<model>`, timestamps, model version,
+git commit, data provenance), `rts.yaml` and `results/rts_experiments.json` for the
+[quant terminal](https://github.com/RasmusCodes/quant-terminal), an optional FastAPI service
+(`mwf serve`: metrics, hypotheses, GP fits on posted data). Schemas: [docs/API.md](docs/API.md).
+
+## Limitations
+
+Exact GPs cost O(n^3): training sets are capped (520 pairs, 300 for the heteroscedastic GP) and
+hyperparameters are re-optimised yearly. Commodity data are clean only from 2007/2008. Realized variance
+uses daily squared returns, not intraday data. Option densities depend on tail extrapolation beyond the
+10-delta quotes. The holdout is a single historical path; results are statistical evidence, not a trading
+recommendation.
+
+MIT licence © 2026 RasmusCodes.

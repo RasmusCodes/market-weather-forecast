@@ -64,14 +64,19 @@ class Task:
         return 5 if self.h <= 5 else self.h
 
 
-def build_task(series: str, kind: str, h: int, use_iv: bool = False) -> Task:
-    ds = load_series(series)
+def make_task(ds, kind: str, h: int, use_iv: bool = False, level_scale: float = 1.0) -> Task:
+    """Task from an in-memory DailySeries (real or synthetic)."""
     X, names = har_features(ds, kind, use_iv)
     y = target_sum(ds.r, h) if kind == "chg" else target_logrv(ds.r, h)
     ok = np.all(np.isfinite(X), axis=1)
     first_valid = int(np.argmax(ok))
+    return Task(ds.sid, kind, h, use_iv, ds.dates, ds.r, ds.z, X, names, y, ds.extra, level_scale, first_valid)
+
+
+def build_task(series: str, kind: str, h: int, use_iv: bool = False) -> Task:
+    ds = load_series(series)
     scale = 100.0 if SERIES[series][2] == "bp" else 1.0
-    return Task(series, kind, h, use_iv, ds.dates, ds.r, ds.z, X, names, y, ds.extra, scale, first_valid)
+    return make_task(ds, kind, h, use_iv, scale)
 
 
 def pair_indices(task: Task, t: int, max_pairs: int) -> np.ndarray:

@@ -18,3 +18,9 @@ scratch/
 
 # build metadata
 *.egg-info/
+
+# regenerable row-level exports (open data, but large)
+/results/exports/forecasts/
+
+# archived row-level forecasts (contain realised values of licensed series)
+/results/runs_archive/

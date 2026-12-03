@@ -1,0 +1,13 @@
+{
+  "schema": "mwf.downloads/1",
+  "note": "Written for the web terminal's Downloads tab. Licensed series appear only as derived statistics.",
+  "files": [
+    {"name": "test_main.csv", "bytes": 88083, "rows": 277, "stage": "test", "description": "Holdout, origins 2015-2026: one row per task and model. CRPS, skill vs naive, Diebold-Mariano statistics and p-values vs naive and vs the pre-registered best simple model, coverage and width of the 50/80/90/95% intervals, interval score, Kupiec, Christoffersen, KS and Berkowitz p-values, PIT mean, log score, QLIKE (variance tasks)."},
+    {"name": "hist_main.csv", "bytes": 21887, "rows": 69, "stage": "hist", "description": "Holdout, US equity tasks, origins 1936-1999: same columns as test_main."},
+    {"name": "dev_main.csv", "bytes": 83952, "rows": 265, "stage": "dev", "description": "Development stage, origins 2000-2014 (model building, never a test): same columns as test_main."},
+    {"name": "test_panels.csv", "bytes": 4580, "rows": 20, "stage": "test", "description": "Panels in the holdout: semiconductor revenue growth (all and guided quarters) and S&P 500 ROA (licensed, derived only); per panel and model CRPS, skill, DM tests on period-averaged CRPS, coverage, PIT."},
+    {"name": "dev_panels.csv", "bytes": 4569, "rows": 20, "stage": "dev", "description": "Panels in the development stage: same columns as test_panels."},
+    {"name": "dev_kernels.csv", "bytes": 16487, "rows": 213, "stage": "dev", "description": "Kernel study behind the frozen configuration: CRPS, within-task rank and skill vs naive of each kernel for the feature GP (family gp) and the time GP (family gpt)."},
+    {"name": "holdout_results.json", "bytes": 126398, "rows": null, "stage": "test + hist", "description": "Every pre-registered holdout result: H1 (test and history, Holm), H1b, H3 summary and table, H4 event studies and early-warning AUCs, H5 sizing tables and tests at 2 and 10 bp, options tests O1-O3 and panel tests P1-P2, with the pre-registration commit."}
+  ]
+}

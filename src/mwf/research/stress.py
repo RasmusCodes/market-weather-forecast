@@ -2,8 +2,10 @@ r"""RQ4: does forecast uncertainty rise before market stress?
 
 Stress onsets are dated from information available at each weekly origin only:
 
-  vol onset   trailing 21-day realised volatility rises above the 95th percentile of its own
-              previous 520 weekly values, after at least 26 weeks below their 75th percentile;
+  vol onset   trailing 21-day realised volatility rises above 1.75 x its median over the previous
+              52 weeks, after 13 calm weeks (never above 1.25 x that median); re-armed only by another
+              13 calm weeks (a first rule using a 10-year 95th percentile found one development-period
+              onset and was replaced before the pre-registration);
   dd onset    the market falls 15% below its trailing 252-day high (cumulative log excess
               return), after at least 26 weeks with a drawdown smaller than 5%.
 

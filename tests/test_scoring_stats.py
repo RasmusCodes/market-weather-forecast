@@ -78,6 +78,15 @@ def test_coverage_tests_behave():
     assert S.berkowitz(too_narrow)["pvalue"] < 1e-6
 
 
+def test_stationary_bootstrap_block_structure():
+    rng = np.random.default_rng(0)
+    I = S.stationary_bootstrap_indices(1000, 10.0, rng, size=200)
+    assert I.shape == (200, 1000) and I.min() >= 0 and I.max() < 1000
+    steps = (np.diff(I, axis=1) % 1000) == 1          # consecutive indices inside a block
+    # a new block starts with probability 1/10 (plus the rare case a fresh start lands on idx+1)
+    assert abs(1 - steps.mean() - 0.1) < 0.01
+
+
 def test_bootstrap_sharpe_diff():
     rng = np.random.default_rng(2)
     r = rng.normal(0.001, 0.02, 600)

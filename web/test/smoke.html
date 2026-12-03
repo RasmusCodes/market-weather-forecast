@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Terminal smoke test</title>
+<style>
+  body { margin: 0; padding: 12px; font: 12px/1.45 ui-monospace, Menlo, Consolas, monospace; background: #e9e7e0; color: #1a1a18; display: flex; gap: 16px; align-items: flex-start; }
+  iframe { border: 1px solid #999; background: #fff; flex: none; }
+  pre { white-space: pre-wrap; margin: 0; flex: 1; min-width: 300px; }
+</style>
+</head>
+<body>
+<!-- Opens ../index.html in an iframe of a given width (default 375 px, i.e. a real phone layout viewport even in
+     headless browsers with a minimum window width) and either runs the dev page's tour over all sections and copies
+     its JSON report here (?tour=1), or just shows one section for a screenshot (?hash=mwf-explorer).
+     Parameters: w (iframe width), h (height), theme (light|dark), tour (1), wait (ms per section), hash. -->
+<iframe id="f" title="terminal"></iframe>
+<pre id="result">running…</pre>
+<script>
+  (function () {
+    var q = new URLSearchParams(location.search);
+    var w = +(q.get('w') || 375), hgt = +(q.get('h') || 900);
+    var f = document.getElementById('f'), out = document.getElementById('result');
+    f.width = w; f.height = hgt;
+    var params = new URLSearchParams();
+    if (q.get('theme')) params.set('theme', q.get('theme'));
+    if (q.get('tour')) { params.set('tour', '1'); params.set('wait', q.get('wait') || '2500'); }
+    f.src = '../index.html?' + params.toString() + (q.get('hash') ? '#' + q.get('hash') : '');
+    if (!q.get('tour')) { out.textContent = 'showing ' + f.src; if (q.get('hide')) out.style.display = 'none'; return; }
+    var t0 = Date.now();
+    var iv = setInterval(function () {
+      var d = null;
+      try { d = f.contentDocument; } catch (e) { out.textContent = 'cannot read iframe: ' + e.message; clearInterval(iv); return; }
+      if (d && d.title === 'TOUR DONE') {
+        clearInterval(iv);
+        out.textContent = 'IFRAME-WIDTH ' + w + '\n' + d.getElementById('dev-report').textContent;
+        document.title = 'SMOKE DONE';
+      } else if (Date.now() - t0 > 170000) { clearInterval(iv); out.textContent = 'TIMEOUT'; }
+    }, 500);
+  })();
+</script>
+</body>
+</html>

@@ -1,0 +1,6 @@
+{
+  "name": "market-weather-terminal",
+  "private": true,
+  "type": "module",
+  "description": "Marks web/js/*.js as ES modules so `node web/test/gp_parity.mjs` can import gp.js without a build step."
+}

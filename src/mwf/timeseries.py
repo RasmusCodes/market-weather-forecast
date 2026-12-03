@@ -174,7 +174,16 @@ class GARCH11:
         return -ll if np.isfinite(ll) else 1e20
 
     def fit(self, r, starts: int = 3) -> "GARCH11":
-        r = np.asarray(r, float)
+        """Maximum likelihood on standardised returns, parameters mapped back to the data's units.
+
+        Fitting decimal returns directly (omega ~ 1e-6 next to alpha, beta ~ 0.1-0.9) leaves SLSQP stuck at
+        its starting values; with r_s = r / s the problem is well scaled, and since the GARCH recursion is
+        scale-equivariant: mu = s mu_s, omega = s^2 omega_s, alpha/beta/nu unchanged, loglik = loglik_s - n log s.
+        """
+        r_orig = np.asarray(r, float)
+        scale = float(np.std(r_orig)) or 1.0
+        self.scale_ = scale
+        r = r_orig / scale
         v = float(np.var(r))
         m = float(np.mean(r))
         cands = [(0.05, 0.90), (0.10, 0.80), (0.03, 0.95), (0.15, 0.70), (0.08, 0.91)][:max(1, starts)]
@@ -193,8 +202,10 @@ class GARCH11:
                 best = res
         self.opt_ = best
         mu, omega, alpha, beta, nu = self._unpack(best.x)
-        self.mu_, self.omega_, self.alpha_, self.beta_, self.nu_ = float(mu), float(omega), float(alpha), float(beta), nu
-        self.loglik_ = -float(best.fun)
+        self.mu_, self.omega_ = float(mu) * scale, float(omega) * scale ** 2
+        self.alpha_, self.beta_, self.nu_ = float(alpha), float(beta), nu
+        self.loglik_ = -float(best.fun) - r.size * math.log(scale)
+        r = r_orig
         e = r - self.mu_
         self.backcast_ = arch_backcast(e)
         self.sigma2_ = garch_filter(e, self.omega_, self.alpha_, self.beta_, self.backcast_)

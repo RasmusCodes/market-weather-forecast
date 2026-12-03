@@ -86,6 +86,18 @@ def test_garch_matches_arch(dist):
     np.testing.assert_allclose(mine.variance_path(10), fc, rtol=5e-3)
 
 
+@pytest.mark.parametrize("scale", [0.01, 1.0, 100.0])
+def test_garch_is_scale_equivariant_and_matches_arch_on_decimal_returns(scale):
+    """Regression: on decimal returns (omega ~ 1e-6) the optimiser used to stay at its starting values."""
+    r = _garch(seed=12, nu=6) * scale
+    mine = GARCH11(dist="t").fit(r)
+    ref = arch_model(r / scale, mean="Constant", vol="GARCH", p=1, q=1, dist="t", rescale=False).fit(disp="off")
+    assert abs(mine.alpha_ - ref.params["alpha[1]"]) < 3e-3
+    assert abs(mine.beta_ - ref.params["beta[1]"]) < 3e-3
+    assert abs(mine.omega_ / scale ** 2 - ref.params["omega"]) < 3e-3 * max(1.0, ref.params["omega"])
+    assert abs(mine.loglik_ - (ref.loglikelihood - r.size * np.log(scale))) < 1e-2
+
+
 def test_garch_parameter_recovery_and_simulation():
     r = _garch(n=8000, omega=0.02, alpha=0.1, beta=0.85, mu=0.0, seed=7)
     m = GARCH11().fit(r)

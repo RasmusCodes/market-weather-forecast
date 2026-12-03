@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Market Weather Forecast</title>
+<meta name="description" content="Research terminal of a probabilistic forecasting lab: Gaussian processes, Bayesian regression, GARCH and conformal prediction evaluated walk-forward with a pre-registered holdout.">
+<style>
+  /* Design tokens of the host site (copied here for the standalone dev page). */
+  :root {
+    color-scheme: light;
+    --bg: #fbfaf6; --surface: #ffffff; --surface-2: #f3f1ea; --ink: #1a1a18; --ink-2: #2f2e2a; --muted: #6b6963; --faint: #8f8c84;
+    --rule: #e6e2d8; --rule-strong: #d3cec1; --accent: #14594b; --accent-hover: #0d4237; --accent-soft: #e3efea;
+    --long: #157347; --short: #b42318; --watch: #8a5a00; --neutral: #475467;
+    --sans: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+    --serif: "Newsreader", Georgia, "Times New Roman", serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      color-scheme: dark;
+      --bg: #121413; --surface: #181b19; --surface-2: #1f2321; --ink: #ecebe5; --ink-2: #d8d6ce; --muted: #a19e95; --faint: #7c7970;
+      --rule: #2a2e2b; --rule-strong: #3a3f3b; --accent: #5ec2a7; --accent-hover: #82d4be; --accent-soft: #163730;
+      --long: #5cc98c; --short: #f47b6e; --watch: #e7b54d; --neutral: #a9b2c1;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #121413; --surface: #181b19; --surface-2: #1f2321; --ink: #ecebe5; --ink-2: #d8d6ce; --muted: #a19e95; --faint: #7c7970;
+    --rule: #2a2e2b; --rule-strong: #3a3f3b; --accent: #5ec2a7; --accent-hover: #82d4be; --accent-soft: #163730;
+    --long: #5cc98c; --short: #f47b6e; --watch: #e7b54d; --neutral: #a9b2c1;
+  }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 18px/1.6 var(--serif); overflow-x: hidden; }
+  /* imitates the website's 700px article column, so the app's full-width breakout is exercised */
+  .article { max-width: 700px; margin: 0 auto; padding: 40px 16px 64px; }
+  .article h1 { font-weight: 500; font-size: 34px; line-height: 1.2; margin: 0 0 12px; }
+  .article p { margin: 0 0 1em; color: var(--ink-2); }
+  .devbar { font: 13px var(--sans); color: var(--muted); display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; }
+  .devbar select { font: inherit; }
+  #dev-report { font: 11px/1.4 var(--mono); white-space: pre-wrap; color: var(--muted); }
+</style>
+<link rel="stylesheet" href="css/mwf.css">
+</head>
+<body>
+<main class="article">
+  <div class="devbar"><label for="theme">Theme (dev page only)</label>
+    <select id="theme"><option value="">auto</option><option value="light">light</option><option value="dark">dark</option></select>
+    <a href="test/parity.html">GP parity test</a></div>
+  <h1>Market Weather Forecast</h1>
+  <p>A forecast should say how uncertain it is. Gaussian processes, Bayesian regression, GARCH and conformal prediction, built from scratch and scored walk-forward on market data against a pre-registered holdout.</p>
+  <div id="mwf-app"></div>
+  <pre id="dev-report" hidden></pre>
+</main>
+<script>
+  // Dev page only: theme switcher (?theme=dark|light), error capture, and an automatic tour (?tour=1) that opens
+  // every section and writes a JSON report into #dev-report (used by the headless-browser checks).
+  (function () {
+    var q = new URLSearchParams(location.search);
+    var sel = document.getElementById('theme');
+    function setTheme(v) { if (v) document.documentElement.setAttribute('data-theme', v); else document.documentElement.removeAttribute('data-theme'); sel.value = v || ''; }
+    if (q.get('theme')) setTheme(q.get('theme'));
+    sel.addEventListener('change', function (e) { setTheme(e.target.value); });
+    var errors = [];
+    window.__devErrors = errors;
+    window.addEventListener('error', function (e) { errors.push('error: ' + (e.message || e.type) + (e.filename ? ' @ ' + e.filename.split('/').pop() + ':' + e.lineno : '')); });
+    window.addEventListener('unhandledrejection', function (e) { errors.push('rejection: ' + (e.reason && (e.reason.stack || e.reason.message) || e.reason)); });
+    var ce = console.error;
+    console.error = function () { try { errors.push('console.error: ' + Array.prototype.map.call(arguments, function (a) { return a && a.stack ? a.stack : String(a); }).join(' ')); } catch (x) {} return ce.apply(console, arguments); };
+    if (!q.get('tour')) return;
+    var only = q.get('tabs') ? q.get('tabs').split(',') : null;
+    var report = document.getElementById('dev-report');
+    function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+    function overflowers() {
+      var vw = document.documentElement.clientWidth, out = [];
+      document.querySelectorAll('#mwf-app *').forEach(function (el) {
+        var r = el.getBoundingClientRect();
+        if (!r.width || (r.right <= vw + 1 && r.left >= -1)) return;
+        for (var p = el.parentElement; p && p.id !== 'mwf-app'; p = p.parentElement) {
+          var s = getComputedStyle(p);
+          if (/(auto|scroll|hidden)/.test(s.overflowX)) { var pr = p.getBoundingClientRect(); if (pr.right <= vw + 1 && pr.left >= -1) return; }
+        }
+        out.push((el.className && typeof el.className === 'string' ? el.tagName.toLowerCase() + '.' + el.className.split(' ')[0] : el.tagName.toLowerCase()) + ' ' + Math.round(r.left) + '..' + Math.round(r.right));
+      });
+      return out.slice(0, 8);
+    }
+    (async function () {
+      for (var i = 0; i < 200 && !document.querySelector('.mwf-navbtn'); i++) await sleep(100);
+      var res = { theme: document.documentElement.getAttribute('data-theme') || 'auto', width: window.innerWidth, tabs: [] };
+      var btns = Array.prototype.slice.call(document.querySelectorAll('.mwf-navbtn'));
+      for (var b of btns) {
+        var id = b.getAttribute('data-tab');
+        if (only && only.indexOf(id) < 0) continue;
+        var before = errors.length;
+        b.click();
+        var panel = document.getElementById('mwf-panel-' + id);
+        for (var k = 0; k < 300 && /idle|loading/.test(panel.dataset.state); k++) await sleep(100);
+        await sleep(+(q.get('wait') || 4000));
+        res.tabs.push({ id: id, state: panel.dataset.state, plots: panel.querySelectorAll('.js-plotly-plot').length,
+          tables: panel.querySelectorAll('table').length, errors: errors.slice(before), overflow: overflowers(),
+          docOverflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1 });
+      }
+      res.totalErrors = errors.length;
+      report.textContent = 'TOUR-REPORT ' + JSON.stringify(res, null, 1);
+      report.hidden = false;
+      document.title = 'TOUR DONE';
+    })();
+  })();
+</script>
+<script type="module" src="js/mwf.js"></script>
+</body>
+</html>

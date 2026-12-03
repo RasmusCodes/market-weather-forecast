@@ -1,0 +1,40 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install --no-deps -e .
+      - name: Tests (no data needed)
+        run: pytest -q
+      - name: Synthetic demo
+        run: mwf demo --days 1800
+
+  javascript:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Browser GP engine vs Python golden values
+        run: node web/test/gp_parity.mjs
+      - name: Terminal data files are valid JSON without NaN
+        run: |
+          node -e "const fs=require('fs');const walk=d=>fs.readdirSync(d,{withFileTypes:true}).flatMap(e=>e.isDirectory()?walk(d+'/'+e.name):[d+'/'+e.name]);let n=0;for(const f of walk('web/data').filter(f=>f.endsWith('.json'))){JSON.parse(fs.readFileSync(f,'utf8'));n++}console.log('valid json files:',n)"

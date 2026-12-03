@@ -14,7 +14,7 @@ Families (spec section 4):
   garch      GARCH(1,1)-t, distribution by filtered historical simulation
   ewma       RiskMetrics variance, calibrated with its own historical errors (variance targets)
   blr        conjugate Bayesian regression (Student-t predictive)
-  gp         Gaussian process regression on the HAR features (ARD kernel)
+  gp         Gaussian process regression on the HAR features (kernel chosen on the development stage)
   hetgp      heteroscedastic GP (second GP for log noise)
   gp_time    GP on the level series with time as the input (extrapolation)
   iv_raw / iv_cal   implied volatility as the forecast (SPX only)
