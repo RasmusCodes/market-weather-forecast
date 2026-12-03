@@ -83,7 +83,7 @@ def main() -> None:
     dl.mkdir(parents=True, exist_ok=True)
     for p in EXPORTS.glob("*.csv"):
         shutil.copy2(p, dl / p.name)
-    shutil.copy2(RESULTS / "hypotheses" / "holdout_results.json", dl / "holdout_results.json")
+    _dump(dl / "holdout_results.json", hyp)          # cleaned (NaN -> null), strict JSON
     for p in dl.glob("*_test.csv"):        # per-forecast CSVs are built in the browser from forecasts/*.json
         p.unlink()
     sizes = {p.relative_to(WEB).as_posix(): p.stat().st_size for p in WEB.rglob("*") if p.is_file()}

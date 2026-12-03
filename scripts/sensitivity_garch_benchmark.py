@@ -31,7 +31,9 @@ def main() -> None:
         out[stage] = df.to_dict(orient="records")
         print(stage)
         print(df[["task", "crps_a", "crps_b", "skill", "dm", "p_a_better", "p_holm"]].round(4).to_string(index=False))
-    (RESULTS / "hypotheses" / "sensitivity_garch_benchmark.json").write_text(json.dumps(out, indent=1, default=float), encoding="utf-8")
+    from mwf.export import _clean
+    (RESULTS / "hypotheses" / "sensitivity_garch_benchmark.json").write_text(json.dumps(_clean(out), indent=1, allow_nan=False),
+                                                                             encoding="utf-8")
 
 
 if __name__ == "__main__":

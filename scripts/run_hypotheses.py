@@ -203,7 +203,8 @@ def main() -> None:
     res["P"] = panel_tests()
     out = RESULTS / "hypotheses"
     out.mkdir(parents=True, exist_ok=True)
-    (out / "holdout_results.json").write_text(json.dumps(res, indent=1, default=float), encoding="utf-8")
+    from mwf.export import _clean           # NaN -> null: strict JSON that browsers can parse
+    (out / "holdout_results.json").write_text(json.dumps(_clean(res), indent=1, allow_nan=False), encoding="utf-8")
     t1.to_csv(out / "H1_test.csv", index=False, float_format="%.6g")
     t1h.to_csv(out / "H1_hist.csv", index=False, float_format="%.6g")
     t3.to_csv(out / "H3_test.csv", index=False, float_format="%.6g")

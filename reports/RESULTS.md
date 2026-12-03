@@ -54,11 +54,12 @@ kernel ranks were not (median 0.14); rational quadratic was still the most frequ
 
 ## 3. Are the uncertainty intervals calibrated? (H3) - supported, with a caveat
 
-| Model (23 test tasks) | median 90% coverage | Kupiec rejections (p < 0.05) | independence rejections |
-|---|---:|---:|---:|
-| GP (raw) | 0.876 | 13 | 21 |
-| GP + adaptive conformal (ACI) | 0.899 | 2 | 21 |
-| GARCH | 0.893 | - | 11 |
+| Model (23 test tasks) | median 90% coverage | within 2.5 pp of 90% | Kupiec rejections (p < 0.05) | independence rejections |
+|---|---:|---:|---:|---:|
+| GP (raw) | 0.876 | 11 | 13 | 21 |
+| GP + split conformal | - | 14 | - | 23 |
+| GP + adaptive conformal (ACI) | 0.899 | 21 | 2 | 21 |
+| GARCH | 0.893 | 16 | - | 11 |
 
 ACI put the GP's 90% intervals within 2.5 points of nominal on 21 of 23 tasks (H3a) and cut Kupiec
 rejections from 13 to 2 (H3b). But misses still cluster (Christoffersen independence rejected on 21):
