@@ -26,7 +26,7 @@ def _info(_args) -> None:
 
 def _data(args) -> None:
     from .data.build import build_all
-    print(json.dumps(build_all(args.only), indent=1))
+    print(json.dumps(build_all(args.only, refresh=args.refresh), indent=1))
 
 
 def _demo(args) -> None:
@@ -57,7 +57,7 @@ def _serve(args) -> None:
     try:
         import uvicorn
     except ImportError:
-        sys.exit("pip install uvicorn (and the api extra) to serve the API")
+        sys.exit('install the API extra first: pip install -e ".[api]"')
     uvicorn.run("mwf.api:app", host="127.0.0.1", port=args.port)
 
 
@@ -65,8 +65,9 @@ def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(prog="mwf", description="Market Weather Forecast")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("info", help="data sources and processed tables").set_defaults(fn=_info)
-    p = sub.add_parser("data", help="build data/processed from local inputs or public fetchers")
+    p = sub.add_parser("data", help="build data/processed from local inputs, downloading open data when missing")
     p.add_argument("--only", nargs="*")
+    p.add_argument("--refresh", action="store_true", help="download the open data again")
     p.set_defaults(fn=_data)
     p = sub.add_parser("demo", help="synthetic walk-forward demo (no data needed)")
     p.add_argument("--days", type=int, default=3000)

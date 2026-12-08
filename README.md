@@ -77,22 +77,29 @@ pip install -r requirements.txt && pip install --no-deps -e .
 pytest                                                 # no data needed
 mwf demo                                               # synthetic walk-forward with known parameters
 
-python scripts/build_data.py                           # open data is fetched if not found locally
-python scripts/run_walkforward.py --stage dev --suite main --workers 4
+python scripts/build_data.py                           # downloads the open data when no local copy exists
+python scripts/run_walkforward.py --stage dev --suite main --workers 4 --kernels default
 python scripts/run_walkforward.py --stage dev --suite kernels --workers 4
-python scripts/run_panels.py --stage dev
+python scripts/run_panels.py --stage dev --kernels default
 python scripts/select_config.py                        # frozen kernels -> results/config.json
 python scripts/run_walkforward.py --stage test --suite main --workers 4
 python scripts/run_walkforward.py --stage hist --suite main --workers 3
 python scripts/run_panels.py --stage test
 python scripts/evaluate_stage.py --stage dev           # and --stage test, --stage hist
 python scripts/run_hypotheses.py                       # pre-registered tests
+python scripts/sensitivity_garch_benchmark.py          # H1 against the corrected GARCH (see Results, section 8)
 python scripts/export_all.py && python scripts/make_figures.py
 ```
 
-The full pipeline takes about 1.5 hours on 4 cores. Licensed inputs (OptionMetrics, Cboe, Compustat via
-WRDS; Moody's via FRED) are read from local copies and never committed; without them the tasks that
-need them are skipped. Research terminal: `python -m http.server -d web` and open the printed address.
+The full pipeline takes about 1.5 hours on 4 cores. `build_data.py` downloads the open data (Fama/French,
+US Treasury, EIA, the semiconductor panel) when there is no local copy; licensed inputs (OptionMetrics, Cboe,
+Compustat via WRDS; Moody's via FRED) must be supplied locally, are never committed, and without them the
+tasks that need them are skipped ([docs/DATA.md](docs/DATA.md)). `--kernels default` reproduces the
+development run as published: it ran before the kernel selection, with Matérn-5/2 and Matérn-3/2 GPs
+(the repository already contains the frozen choice, which every holdout run uses). A fresh run already uses the corrected
+GARCH; `scripts/rerun_model.py` is how the GARCH forecasts inside existing results were recomputed after the
+fix, and the pre-fix estimator is `src/mwf/timeseries.py` at commit 6852f40. Research terminal:
+`python -m http.server -d web` and open the printed address. Local API: `pip install -e ".[api]"`, then `mwf serve`.
 
 ## Data and publication rule
 

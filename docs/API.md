@@ -27,7 +27,7 @@ mean, sd_y = gp.predict(X_new, return_std=True, include_noise=True)
 | `mwf info` | sources, licence classes, processed tables |
 | `mwf data [--only ...]` | build `data/processed` (local inputs or public fetchers) |
 | `mwf demo [--days N]` | synthetic walk-forward demo, no data needed |
-| `mwf serve [--port 8852]` | local HTTP API (needs `pip install -e ".[api]" uvicorn`) |
+| `mwf serve [--port 8852]` | local HTTP API at http://127.0.0.1:8852 (needs `pip install -e ".[api]"`, which includes uvicorn) |
 | `python scripts/run_walkforward.py --stage dev|test|hist --suite main|kernels` | walk-forward runs (resumable) |
 | `python scripts/run_panels.py --stage dev|test` | revenue-growth and ROA panels |
 | `python scripts/select_config.py` | kernel choice on the development stage -> `results/config.json` |

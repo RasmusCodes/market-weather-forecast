@@ -1,0 +1,59 @@
+"""Download logic for the open datasets, tested offline (the network is replaced by a fake)."""
+from __future__ import annotations
+
+import datetime as dt
+
+import pytest
+
+from mwf.data import build as B
+
+
+@pytest.fixture()
+def fake_net(tmp_path, monkeypatch):
+    calls = []
+
+    def fake_fetch(url, dest):
+        calls.append(url)
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        dest.write_text("x")
+        return dest
+
+    monkeypatch.setattr(B, "RAW", tmp_path / "raw")
+    monkeypatch.setattr(B, "find_local", lambda ds: None)       # a fresh clone: no sibling copies
+    monkeypatch.setattr(B, "_fetch", fake_fetch)
+    return calls
+
+
+def test_every_open_dataset_has_a_download(fake_net):
+    for ds, n_files in (("ff_daily", 1), ("eia_spot", 2), ("semis_panel", 1)):
+        path, fetched = B.obtain(ds)
+        assert len(fetched) == n_files and all(f["url"].startswith("https://") for f in fetched)
+        assert path.exists()
+    assert (B.RAW / "eia" / "RBRTEd.xls").exists() and (B.RAW / "eia" / "RNGWHHDd.xls").exists()
+    assert any("earnings-engine/main/out/panel.csv" in u for u in fake_net)
+
+
+def test_downloads_are_cached_unless_refresh(fake_net):
+    B.obtain("eia_spot")
+    n = len(fake_net)
+    _, fetched = B.obtain("eia_spot")
+    assert fetched == [] and len(fake_net) == n            # second call reuses data/raw
+    _, fetched = B.obtain("eia_spot", refresh=True)
+    assert len(fetched) == 2
+
+
+def test_treasury_years_refresh_only_the_current_year(fake_net):
+    year = dt.date.today().year
+    folder, fetched = B._fetch_treasury_years(range(year - 2, year + 1))
+    assert len(fetched) == 3 and folder.name == "ust"
+    _, fetched = B._fetch_treasury_years(range(year - 2, year + 1))
+    assert [f["url"] for f in fetched] == [B.SOURCES["ust_par"].url.format(year=year)]
+
+
+def test_local_copies_win_and_licensed_data_is_never_downloaded(tmp_path, monkeypatch):
+    monkeypatch.setattr(B, "find_local", lambda ds: tmp_path)
+    monkeypatch.setattr(B, "_fetch", lambda url, dest: pytest.fail("must not download"))
+    assert B.obtain("eia_spot") == (tmp_path, [])
+    assert set(B.FETCH_URLS) == {"ff_daily", "eia_spot", "semis_panel"}
+    for ds in ("moodys", "om_spx", "cboe_vix", "compustat_sp"):
+        assert B.SOURCES[ds].licence == "vendor" and ds not in B.FETCH_URLS

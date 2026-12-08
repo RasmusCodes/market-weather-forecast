@@ -284,6 +284,8 @@ def write_rts_files(hyp: dict) -> None:
                      "oos": True, "costs": "not applicable", "result_kind": "out_of_sample_forecast", "period": "2015-2026",
                      "hypothesis": "H1", "verdict": "supported" if r["win"] else "not supported", "dataset": r["task"]})
     for key, v in hyp.get("H5", {}).items():
+        if not isinstance(v, dict) or "tests" not in v:      # skipped without the history-stage runs
+            continue
         for tname, t in v["tests"].items():
             exps.append({"name": f"{tname} {t['a']} vs {t['b']} ({key})", "metrics": {"sharpe_diff": t["diff"], "p_value": t["p"],
                          "p_holm": t["p_holm"]}, "oos": True, "costs": "stated" if "cost" in key else None,

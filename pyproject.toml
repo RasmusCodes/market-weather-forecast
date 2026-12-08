@@ -21,8 +21,8 @@ dependencies = [
 [project.optional-dependencies]
 reference = ["scikit-learn>=1.4", "statsmodels>=0.14", "arch>=6.2", "mapie>=1.0"]
 research = ["matplotlib>=3.8", "xlrd>=2.0", "duckdb>=0.10", "pyyaml>=6"]
-api = ["fastapi>=0.110", "httpx>=0.27"]
-dev = ["pytest>=8", "scikit-learn>=1.4", "statsmodels>=0.14", "arch>=6.2", "mapie>=1.0", "matplotlib>=3.8", "pyyaml>=6", "xlrd>=2.0", "fastapi>=0.110", "httpx>=0.27"]
+api = ["fastapi>=0.110", "httpx>=0.27", "uvicorn>=0.30"]
+dev = ["pytest>=8", "scikit-learn>=1.4", "statsmodels>=0.14", "arch>=6.2", "mapie>=1.0", "matplotlib>=3.8", "pyyaml>=6", "xlrd>=2.0", "fastapi>=0.110", "httpx>=0.27", "uvicorn>=0.30"]
 
 [project.scripts]
 mwf = "mwf.cli:main"

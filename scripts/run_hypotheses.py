@@ -24,6 +24,17 @@ PRE = json.loads((RESULTS / "preregistration.json").read_text(encoding="utf-8"))
 BENCH = PRE["benchmarks_best_simple"]
 
 
+SKIPPED = "skipped: inputs not available (licensed data needs local copies, see docs/DATA.md)"
+
+
+def has_runs(stages, task) -> bool:
+    return all((RESULTS / "runs" / s / f"{task}.parquet").exists() for s in stages)
+
+
+def has_panel(app: str) -> bool:
+    return has_runs(("dev", "test"), f"panel__{app}")
+
+
 def one_sided(stat: float, p2: float) -> float:
     if not np.isfinite(stat):
         return float("nan")
@@ -89,6 +100,8 @@ def h1(stage: str) -> pd.DataFrame:
         rows.append(r)
     if stage == "test":
         for app in ("semis", "roa"):
+            if not has_panel(app):
+                continue
             r = panel_pair(app, stage, "gp", BENCH[app])
             r.update({"task": f"panel:{app}", "family": stage})
             rb = panel_pair(app, stage, "gp", "blr")
@@ -119,6 +132,8 @@ def h3(stage: str) -> tuple[pd.DataFrame, dict]:
 
 
 def h4() -> dict:
+    if not has_runs(("hist", "test"), "EQ-chg-h21"):
+        return {"skipped": SKIPPED}
     fc = pd.concat([load_runs(s)["EQ-chg-h21"] for s in ("hist", "test")], ignore_index=True)
     ds = load_series("EQ")
     allo = ds.dates[weekly_origins(ds.dates, "1927-01-01")]
@@ -145,6 +160,8 @@ def h4() -> dict:
 
 
 def h5() -> dict:
+    if not has_runs(("hist", "test"), "EQ-chg-h5"):
+        return {"skipped": SKIPPED}
     out = {}
     models = ["naive", "rolling", "garch", "blr", "gp", "hetgp"]
     for stage in ("hist", "test"):
@@ -165,6 +182,8 @@ def h5() -> dict:
 
 
 def options_tests() -> dict:
+    if not has_runs(("test",), "SPX-rv-h21") or not has_runs(("test",), "SPX-chg-h21"):
+        return {"skipped": SKIPPED}
     rv = task_frame("test", "SPX-rv-h21")
     chg = task_frame("test", "SPX-chg-h21")
     m = pd.read_csv(RESULTS / "metrics" / "test_main.csv")
@@ -176,10 +195,13 @@ def options_tests() -> dict:
 
 
 def panel_tests() -> dict:
-    return {"P1_guidance_cp_vs_gp": panel_pair("semis", "test", "guidance+cp", "gp", guided=True),
-            "P1_extra_guidance_vs_gp": panel_pair("semis", "test", "guidance", "gp", guided=True),
-            "P2_semis_gp_vs_blr": panel_pair("semis", "test", "gp", "blr"),
-            "P2_roa_gp_vs_blr": panel_pair("roa", "test", "gp", "blr")}
+    out = {}
+    if has_panel("semis"):
+        out["P1_guidance_cp_vs_gp"] = panel_pair("semis", "test", "guidance+cp", "gp", guided=True)
+        out["P1_extra_guidance_vs_gp"] = panel_pair("semis", "test", "guidance", "gp", guided=True)
+        out["P2_semis_gp_vs_blr"] = panel_pair("semis", "test", "gp", "blr")
+    out["P2_roa_gp_vs_blr"] = panel_pair("roa", "test", "gp", "blr") if has_panel("roa") else SKIPPED
+    return out
 
 
 def fmt(x, nd=3):
@@ -212,10 +234,16 @@ def main() -> None:
     print("\nH1 hist:\n", t1h[["task", "b", "skill", "p_a_better", "p_holm", "win", "gp_vs_blr_skill", "gp_vs_blr_p_holm"]].round(4).to_string(index=False))
     print("\nH3:", json.dumps(s3, indent=1))
     for kind in ("vol", "dd"):
+        if kind not in res["H4"]:
+            print("\nH4:", res["H4"].get("skipped"))
+            break
         print(f"\nH4 {kind}: n={res['H4'][kind]['n_events']}")
         print(pd.DataFrame(res["H4"][kind]["event_study"]).drop(columns=["path"]).round(4).to_string(index=False))
         print(pd.DataFrame(res["H4"][kind]["early_warning"]).round(3).to_string(index=False))
     for k, v in res["H5"].items():
+        if not isinstance(v, dict):
+            print("\nH5:", v)
+            continue
         print(f"\nH5 {k}")
         print(pd.DataFrame(v["table"])[["rule", "sharpe", "ann_vol", "max_dd", "avg_w", "turnover_pa"]].round(3).to_string(index=False))
         print({t: (round(x["diff"], 3), round(x["p"], 3), round(x["p_holm"], 3)) for t, x in v["tests"].items()})

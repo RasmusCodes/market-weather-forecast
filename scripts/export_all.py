@@ -26,8 +26,9 @@ def stress_json(hyp: dict) -> dict:
                                               "values": (100 * st["vol"]).round(3).tolist()},
            "onsets_all": {k: [str(d)[:10] for d in onsets(st, k)] for k in ("vol", "dd")}, "holdout": {}}
     for kind in ("vol", "dd"):
-        h = hyp["H4"][kind]
-        out["holdout"][kind] = {"events": h["events"], "event_study": h["event_study"], "early_warning": h["early_warning"]}
+        h = hyp.get("H4", {}).get(kind)
+        if h:                                   # absent when the history/test equity runs were skipped
+            out["holdout"][kind] = {"events": h["events"], "event_study": h["event_study"], "early_warning": h["early_warning"]}
     return out
 
 
@@ -35,7 +36,9 @@ def sizing_json() -> dict:
     out = {**header("sizing"), "stages": {}}
     keep = ["constant", "vt:garch", "vt:gp", "vt:hetgp", "vt:rolling", "vt:naive", "kelly:gp", "kelly:blr"]
     for stage in ("hist", "test"):
-        fc = load_runs(stage)["EQ-chg-h5"]
+        fc = load_runs(stage).get("EQ-chg-h5")
+        if fc is None:
+            continue
         tab, bts = run_sizing(fc, ["naive", "rolling", "garch", "blr", "gp", "hetgp"], 2.0)
         step = 2 if stage == "hist" else 1
         curves = {}
@@ -51,6 +54,8 @@ def sizing_json() -> dict:
 def panels_json() -> dict:
     out = {**header("panels")}
     for app in ("semis", "roa"):
+        if not all((RESULTS / "runs" / s / f"panel__{app}.parquet").exists() for s in ("dev", "test")):
+            continue                            # ROA needs licensed Compustat data
         frames = [load_panel(s, app) for s in ("dev", "test")]
         allf = pd.concat(frames, ignore_index=True)
         conf = conformal_panel(frames, "gp", "gp+cp")

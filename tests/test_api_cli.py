@@ -30,6 +30,15 @@ def test_conformal_endpoint():
     assert r["upper"] == 18.0 and r["lower"] == -18.0
 
 
+def test_cli_serve_starts_uvicorn_with_the_app(monkeypatch):
+    uvicorn = pytest.importorskip("uvicorn")
+    seen = {}
+    monkeypatch.setattr(uvicorn, "run", lambda app, host, port: seen.update(app=app, host=host, port=port))
+    from mwf.cli import main
+    main(["serve", "--port", "8899"])
+    assert seen == {"app": "mwf.api:app", "host": "127.0.0.1", "port": 8899}
+
+
 def test_cli_demo_runs(capsys):
     from mwf.cli import main
     main(["demo", "--days", "1800"])

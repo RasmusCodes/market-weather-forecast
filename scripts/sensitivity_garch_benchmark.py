@@ -8,13 +8,16 @@ Writes results/hypotheses/sensitivity_garch_benchmark.json.
 from __future__ import annotations
 
 import json
+import sys
+from pathlib import Path
 
 import pandas as pd
 
 from mwf import stats as S
 from mwf.walkforward import RESULTS
 
-import run_hypotheses as rh   # same helpers as the registered analysis
+sys.path.insert(0, str(Path(__file__).resolve().parent))   # run directly: python scripts/sensitivity_garch_benchmark.py
+import run_hypotheses as rh  # noqa: E402  (the same helpers as the registered analysis)
 
 
 def main() -> None:
@@ -23,6 +26,9 @@ def main() -> None:
                          ("hist", ["EQ-rv-h5", "EQ-rv-h21", "EQ-rv-h63"])):
         rows = []
         for t in tasks:
+            if not (RESULTS / "runs" / stage / f"{t}.parquet").exists():
+                print(f"skip {stage}/{t}: no run (S&P 500 needs licensed OptionMetrics data)")
+                continue
             r = rh.pair_test(rh.task_frame(stage, t), "gp", "garch")
             r["task"] = t
             rows.append(r)

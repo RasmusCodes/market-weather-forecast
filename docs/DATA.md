@@ -37,9 +37,31 @@ missing days stay missing.
   ROA training rows are fiscal years ending at least one calendar year before the forecast year.
 * `tests/test_walkforward.py` perturbs the future and checks that no earlier forecast of any model moves.
 
-## Reproducing without licensed data
+## Reproducing from a fresh clone
 
-A fresh clone has no data. `python scripts/build_data.py` fetches the open sources (Treasury by year,
-the French daily file, EIA spreadsheets) when no local copy exists; the vendor tables are then skipped
-and the tasks that need them are not run. `mwf demo` runs the full machinery on synthetic series with
-known parameters, and the test suite needs no data at all.
+A fresh clone has no data. `python scripts/build_data.py` (or `mwf data`) looks for a local copy first,
+then for a cached download in `data/raw/`, and otherwise downloads the open sources itself:
+
+| Table | Downloaded from | Files |
+|---|---|---|
+| `equity_market` | Kenneth French data library | `F-F_Research_Data_Factors_daily_CSV.zip` |
+| `rates` | home.treasury.gov, one CSV per year 1990 onward (the current year is always refreshed) | 37 CSVs |
+| `commodities` | eia.gov history spreadsheets | `RBRTEd.xls`, `RNGWHHDd.xls` |
+| `semis` | the public [earnings-engine](https://github.com/RasmusCodes/earnings-engine) repository | `out/panel.csv` |
+
+`--refresh` downloads them again. Every download is listed in the manifest (`fetched`: URL and time).
+Checked on 2026-12-07 from a copy of the repository with no local data: all four tables built, and on
+every date they share with the copies used for the published results the values are identical (zero
+difference); the downloads only add the days since (rates and commodities to early December 2026).
+
+Licensed data are never downloaded by this project:
+
+* **Credit (Moody's via FRED):** save FRED's `DBAA.csv` and `DAAA.csv`
+  (https://fred.stlouisfed.org/series/DBAA, .../DAAA, "Download CSV") in `data/raw/fred/`.
+* **OptionMetrics, Cboe VIX, Compustat and CRSP:** need a WRDS subscription; the loaders read extracts
+  at the paths listed in `src/mwf/data/sources.py`, relative to `MWF_WORKSPACE` (default: the folder
+  that contains this repository).
+
+Without them, `build_data.py` reports those tables as skipped and the walk-forward runs skip the credit,
+S&P 500 options and ROA tasks; equity, rates, commodities and revenue growth run in full. `mwf demo` runs
+the whole machinery on synthetic series with known parameters, and the test suite needs no data at all.

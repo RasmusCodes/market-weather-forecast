@@ -29,6 +29,11 @@ pre-registration (commit 6852f40); holdout items after it.
 | 13b | Registered benchmarks under the corrected GARCH | on the four variance tasks GARCH would have been the development-stage winner instead of HAR; the registered analysis keeps HAR, and a sensitivity analysis against corrected GARCH is reported (only the 5-day variance win survives Holm) |
 | 14 | Henry Hub GARCH differs from `arch` | ours has the higher likelihood (5235.7 vs 5229.9): `arch` stopped at its default start on this jumpy series |
 | 15 | Synthetic GARCH bias test averaged over one 14-month calm window | replaced by a check against the known true conditional variance (correlation > 0.97) |
+| 16 | Readiness check (2026-12-07): docs promised that a fresh clone downloads the EIA data, but the builder pointed to a non-existent script; the semiconductor panel was not downloaded either; `mwf serve` lacked uvicorn; the GARCH sensitivity script needed PYTHONPATH and was not in the README | downloads added for EIA and the panel (Treasury and French ones exercised for the first time); a copy of the repository with no local data rebuilt all four open tables, identical to the published inputs on every shared date; licensed tasks now skip cleanly; uvicorn in the `api` extra (`mwf serve` checked live); the sensitivity script runs directly and reproduced its published output exactly |
+| 17 | Same check: re-running a development task from the fresh copy matched the published forecasts exactly for every non-GP model, but not for the GPs | the published development run predates the kernel selection (Matérn-5/2 / Matérn-3/2), while a clone already contains `results/config.json` (rational quadratic / Matérn-1/2); `--kernels default` added to `run_walkforward.py` and `run_panels.py` and used in the README's development steps |
+
+To reproduce the pre-fix GARCH numbers in `results/archive_garch_v1/`, use `src/mwf/timeseries.py` from
+commit 6852f40 (the estimator before the scaling fix); a fresh pipeline run uses the corrected estimator.
 
 ## Negative or null results (all reported)
 

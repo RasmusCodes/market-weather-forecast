@@ -42,7 +42,7 @@ def load_manifest() -> dict:
 
 
 def record(table: str, df: pd.DataFrame, source_ids: list[str], inputs: list[Path], notes: str = "",
-           date_col: str = "date") -> None:
+           date_col: str = "date", fetched: list[dict] | None = None) -> None:
     PROCESSED.mkdir(parents=True, exist_ok=True)
     path = PROCESSED / f"{table}.parquet"
     df.to_parquet(path, index=False)
@@ -64,6 +64,7 @@ def record(table: str, df: pd.DataFrame, source_ids: list[str], inputs: list[Pat
         "sources": [{"id": s, "licence": SOURCES[s].licence, "demo": SOURCES[s].demo, "provider": SOURCES[s].provider,
                      "citation": SOURCES[s].citation} for s in source_ids],
         "inputs": files, "sha256": sha256_file(path), "notes": notes,
+        "fetched": fetched or [],      # downloads made for this build: [{url, retrieved_at}]; empty = local copies
     }
     MANIFEST.write_text(json.dumps(man, indent=1), encoding="utf-8")
 
@@ -122,31 +123,34 @@ def parse_eia_xls(path: Path) -> pd.Series:
 # =================================================================================
 # Table builders
 # =================================================================================
-def build_equity() -> pd.DataFrame:
-    src = find_local(SOURCES["ff_daily"])
-    if src is None:
-        src = _fetch(SOURCES["ff_daily"].url, RAW / "F-F_Research_Data_Factors_daily_CSV.zip")
+def build_equity(refresh: bool = False) -> pd.DataFrame:
+    src, fetched = obtain("ff_daily", refresh)
     df = parse_french_daily(src)
     df["mkt_log"] = np.log1p(df["mkt_rf"] + df["rf"])
     df["ex_log"] = df["mkt_log"] - np.log1p(df["rf"])
     record("equity_market", df, ["ff_daily"], [src],
-           "ex_log = log(1 + Mkt) - log(1 + RF): daily log excess return of the US equity market.")
+           "ex_log = log(1 + Mkt) - log(1 + RF): daily log excess return of the US equity market.", fetched=fetched)
     return df
 
 
-def build_rates() -> pd.DataFrame:
+def build_rates(refresh: bool = False) -> pd.DataFrame:
     src = find_local(SOURCES["ust_par"])
+    fetched: list[dict] = []
     if src is None:
-        src = _fetch_treasury_years(range(1990, dt.date.today().year + 1))
+        src, fetched = _fetch_treasury_years(range(1990, dt.date.today().year + 1), refresh)
     df = parse_treasury_dir(src)
-    record("rates", df, ["ust_par"], [src], "Par yields in percent; 2-year from 1990-01, 3-month and 10-year from 1990-01.")
+    record("rates", df, ["ust_par"], [src], "Par yields in percent; 2-year from 1990-01, 3-month and 10-year from 1990-01.",
+           fetched=fetched)
     return df
 
 
 def build_credit(rates: pd.DataFrame) -> pd.DataFrame:
     src = find_local(SOURCES["moodys"])
+    if src is None and (RAW / "fred" / "DBAA.csv").exists() and (RAW / "fred" / "DAAA.csv").exists():
+        src = RAW / "fred"                 # user-supplied FRED downloads (Moody's copyright: never fetched here)
     if src is None:
-        raise FileNotFoundError("Moody's series not found locally (licensed via FRED; see docs/DATA.md)")
+        raise FileNotFoundError("Moody's series not found: save FRED's DBAA.csv and DAAA.csv in data/raw/fred/ "
+                                "(see docs/DATA.md)")
     baa = parse_fred_csv(src / "DBAA.csv").rename("baa")
     aaa = parse_fred_csv(src / "DAAA.csv").rename("aaa")
     r = rates.set_index("date")["ust10y"].dropna()
@@ -159,15 +163,14 @@ def build_credit(rates: pd.DataFrame) -> pd.DataFrame:
     return df
 
 
-def build_commodities() -> pd.DataFrame:
-    src = find_local(SOURCES["eia_spot"])
-    if src is None:
-        raise FileNotFoundError("EIA spot price files not found locally; run scripts/fetch_public.py")
+def build_commodities(refresh: bool = False) -> pd.DataFrame:
+    src, fetched = obtain("eia_spot", refresh)          # a folder holding RBRTEd.xls and RNGWHHDd.xls
     brent = parse_eia_xls(src / "RBRTEd.xls").rename("brent")
     hh = parse_eia_xls(src / "RNGWHHDd.xls").rename("henry_hub")
     df = pd.concat([brent, hh], axis=1).reset_index().rename(columns={"index": "date"})
     record("commodities", df, ["eia_spot"], [src / "RBRTEd.xls", src / "RNGWHHDd.xls"],
-           "Dollars per barrel (Brent) and per MMBtu (Henry Hub); days without a print are missing, not filled.")
+           "Dollars per barrel (Brent) and per MMBtu (Henry Hub); days without a print are missing, not filled.",
+           fetched=fetched)
     return df
 
 
@@ -201,10 +204,8 @@ def build_spx() -> tuple[pd.DataFrame, pd.DataFrame]:
     return daily, smile
 
 
-def build_semis() -> pd.DataFrame:
-    src = find_local(SOURCES["semis_panel"])
-    if src is None:
-        raise FileNotFoundError("semis panel not found; download it from the earnings-engine repository")
+def build_semis(refresh: bool = False) -> pd.DataFrame:
+    src, fetched = obtain("semis_panel", refresh)
     p = pd.read_csv(src)
     keep = ["ticker", "period_end", "fiscal_qtr", "origin_utc", "release_utc", "subindustry", "rev_t", "rev_l1", "eligible",
             "log_rev_l1", "g_seq1", "g_seq2", "g_seq3", "g_yoy1", "g_yoy2", "seas_g1", "seas_g_avg", "g_mean4", "g_mean8",
@@ -213,7 +214,7 @@ def build_semis() -> pd.DataFrame:
     p = p[keep].copy()
     p["date"] = pd.to_datetime(p["origin_utc"], utc=True).dt.tz_convert(None)
     record("semis", p, ["semis_panel"], [src], "y_rev = log(first-reported revenue_t / revenue_{t-1}); "
-           "origin = last close before the release; guid_g = log(guidance midpoint / revenue_{t-1}).")
+           "origin = last close before the release; guid_g = log(guidance midpoint / revenue_{t-1}).", fetched=fetched)
     return p
 
 
@@ -256,32 +257,77 @@ def build_compustat() -> pd.DataFrame:
 
 
 # =================================================================================
-# Public fetchers (used only when no local copy exists)
+# Public downloads (used only when no local copy exists; cached in data/raw)
 # =================================================================================
+# (url, path under data/raw) for every OPEN dataset; licensed data (Moody's, OptionMetrics, Cboe,
+# Compustat/CRSP) is never downloaded here - it needs the user's own licence and local copies.
+FETCH_URLS: dict[str, list[tuple[str, str]]] = {
+    "ff_daily": [("https://mba.tuck.dartmouth.edu/pages/faculty/ken.french/ftp/F-F_Research_Data_Factors_daily_CSV.zip",
+                  "french/F-F_Research_Data_Factors_daily_CSV.zip")],
+    "eia_spot": [("https://www.eia.gov/dnav/pet/hist_xls/RBRTEd.xls", "eia/RBRTEd.xls"),
+                 ("https://www.eia.gov/dnav/ng/hist_xls/RNGWHHDd.xls", "eia/RNGWHHDd.xls")],
+    "semis_panel": [("https://raw.githubusercontent.com/RasmusCodes/earnings-engine/main/out/panel.csv", "semis/panel.csv")],
+}
+USER_AGENT = "market-weather-forecast research client"
+
+
 def _fetch(url: str, dest: Path) -> Path:
     import urllib.request
     dest.parent.mkdir(parents=True, exist_ok=True)
-    req = urllib.request.Request(url, headers={"User-Agent": "market-weather-forecast research client"})
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     with urllib.request.urlopen(req, timeout=60) as r:
-        dest.write_bytes(r.read())
+        data = r.read()
+    if not data:
+        raise OSError(f"empty response from {url}")
+    tmp = dest.with_suffix(dest.suffix + ".part")
+    tmp.write_bytes(data)
+    tmp.replace(dest)                      # atomic: a failed download never leaves a truncated file
     return dest
 
 
-def _fetch_treasury_years(years) -> Path:
+def obtain(ds_id: str, refresh: bool = False) -> tuple[Path, list[dict]]:
+    """Local sibling copy if one exists; else the cached download in data/raw; else download now.
+
+    Returns (path, fetched): path is the file, or the folder for multi-file sources; `fetched` lists
+    the downloads made by this call (empty when nothing was downloaded).
+    """
+    local = find_local(SOURCES[ds_id])
+    if local is not None:
+        return local, []
+    fetched, paths = [], []
+    for url, rel in FETCH_URLS[ds_id]:
+        dest = RAW / rel
+        if refresh or not dest.exists():
+            _fetch(url, dest)
+            fetched.append({"url": url, "retrieved_at": _now()})
+        paths.append(dest)
+    return (paths[0] if len(paths) == 1 else paths[0].parent), fetched
+
+
+def _fetch_treasury_years(years, refresh: bool = False) -> tuple[Path, list[dict]]:
+    """One CSV per calendar year; the current year is always re-downloaded (it grows daily)."""
     folder = RAW / "ust"
+    this_year = dt.date.today().year
+    fetched = []
     for y in years:
-        url = SOURCES["ust_par"].url.format(year=y)
-        _fetch(url, folder / f"daily_treasury_yield_curve_{y}.csv")
-    return folder
+        dest = folder / f"daily_treasury_yield_curve_{y}.csv"
+        if refresh or y == this_year or not dest.exists():
+            url = SOURCES["ust_par"].url.format(year=y)
+            _fetch(url, dest)
+            fetched.append({"url": url, "retrieved_at": _now()})
+    return folder, fetched
 
 
 BUILDERS: dict[str, Callable] = {
     "equity": build_equity, "rates": build_rates, "commodities": build_commodities,
     "spx": build_spx, "semis": build_semis, "compustat": build_compustat,
 }
+REFRESHABLE = {"equity", "rates", "commodities", "semis"}
 
 
-def build_all(only: list[str] | None = None) -> dict:
+def build_all(only: list[str] | None = None, refresh: bool = False) -> dict:
+    """Build every table it can. Open data is downloaded when no local copy exists (refresh=True re-downloads);
+    tables that need licensed data are reported as skipped."""
     status = {}
     rates = None
     order = ["equity", "rates", "credit", "commodities", "spx", "semis", "compustat"]
@@ -294,7 +340,7 @@ def build_all(only: list[str] | None = None) -> dict:
                     rates = pd.read_parquet(PROCESSED / "rates.parquet")
                 out = build_credit(rates)
             else:
-                out = BUILDERS[name]()
+                out = BUILDERS[name](refresh=refresh) if name in REFRESHABLE else BUILDERS[name]()
                 if name == "rates":
                     rates = out
             n = len(out[0]) if isinstance(out, tuple) else len(out)
