@@ -57,7 +57,7 @@ export async function mount(el, ctx) {
         const Q = pts(S.cmp), cc = modelStyle(S.cmp, t).color, XQ = Q.map((p) => p.x);
         for (const [k, nm, w] of [['q05', `${S.cmp} 5%`, 1], ['q50', `${S.cmp} median`, 1.6], ['q95', `${S.cmp} 95%`, 1]]) {
           data.push({ x: XQ, y: Q.map((p) => p[k]), type: 'scatter', mode: 'lines', line: { color: cc, width: w, dash: k === 'q50' ? 'dash' : 'dot' },
-            name: nm, showlegend: k !== 'q95', hovertemplate: `%{x}: ${nm} %{y:.4g}<extra></extra>` });
+            name: k === 'q05' ? `${S.cmp} 5% and 95%` : nm, showlegend: k !== 'q95', hovertemplate: `%{x}: ${nm} %{y:.4g}<extra></extra>` });
         }
       }
     }
