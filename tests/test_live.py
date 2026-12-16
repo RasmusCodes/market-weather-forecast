@@ -77,6 +77,8 @@ def test_forecast_append_score_cycle(synthetic_world):
                                   before.set_index("experiment_id")[L.QCOLS + ["mean", "std"]].sort_index())
     assert L.verify(led) == []
     assert old["target_end"].notna().all() and old["hit90"].isin([0.0, 1.0]).all()
+    assert L.last_updated(before) == "2026-12-12T15:00:00+00:00"
+    assert L.last_updated(old) == "2027-01-23T15:00:00+00:00"                 # scoring alone counts as an update
     s = L.summary(led)
     assert s["matured"] == s["matured_strictly_live"] == 9 and set(s["models"]) == {"naive", "rolling", "blr"}
     assert s["models"]["naive"]["skill_vs_naive"] == pytest.approx(0.0) and s["models_lagged"] == {}

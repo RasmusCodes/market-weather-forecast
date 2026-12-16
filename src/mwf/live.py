@@ -293,6 +293,13 @@ def summary(ledger: pd.DataFrame) -> dict:
             "models": _scores(ledger[m & live]), "models_lagged": _scores(ledger[m & ~live])}
 
 
+def last_updated(ledger: pd.DataFrame) -> str | None:
+    """When the ledger last changed: the newest forecast written or outcome scored (ISO time, UTC)."""
+    stamps = pd.concat([ledger[c] for c in ("created_at", "scored_at") if c in ledger])
+    stamps = pd.to_datetime(stamps, utc=True, errors="coerce").dropna()
+    return None if stamps.empty else stamps.max().isoformat()
+
+
 def web_live(ledger: pd.DataFrame, history_weeks: int = 78) -> dict:
     """The terminal's Live tab: recent history of each series in levels, the latest forecasts as level fans,
     the matured rows and the running summary. Open data only (US Treasury, EIA)."""
@@ -304,7 +311,7 @@ def web_live(ledger: pd.DataFrame, history_weeks: int = 78) -> dict:
     out = {**header("live"), "rules": {"series": list(LIVE_SERIES), "horizons": [1, 5, 21], "levels": "q0.01..q0.99",
                                        "max_staleness_days": MAX_STALENESS_DAYS, "seed": SEED},
            "benchmarks": {t: m for t, m in bench.items() if t.split("-")[0] in LIVE_SERIES},
-           "updated": None if ledger.empty else str(ledger["created_at"].max()), "series": {}, "latest": {}, "rows": [],
+           "updated": last_updated(ledger), "series": {}, "latest": {}, "rows": [],
            "summary": summary(ledger)}
     for sid in LIVE_SERIES:
         ds = load_series(sid)
