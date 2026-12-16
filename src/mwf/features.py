@@ -66,11 +66,14 @@ def clean_start(dates: pd.Series, min_obs: int = 230, before_year: int = 2012) -
 SAMPLE_CUTS: dict[str, str] = {}
 
 
-def load_series(sid: str) -> DailySeries:
+def load_series(sid: str, end: str | None = None) -> DailySeries:
+    """Daily changes of one series; `end` drops every observation after that date (a data vintage)."""
     table, col, kind, _ = SERIES[sid]
     df = load(table)
     df = df[["date", col] + (["iv30_atm", "vix"] if sid == "SPX" else [])].dropna(subset=[col])
     df = df.sort_values("date").drop_duplicates("date").reset_index(drop=True)
+    if end is not None:
+        df = df[df["date"] <= pd.Timestamp(end)].reset_index(drop=True)
     if sid in ("BRENT", "HH"):
         cut = clean_start(df["date"])
         if cut is not None:

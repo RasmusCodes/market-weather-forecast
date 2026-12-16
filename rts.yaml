@@ -2,5 +2,6 @@
 name: "Market Weather Forecast"
 category: "research_tools"
 summary: "Probabilistic forecasting lab: GPs, Bayesian regression, GARCH and conformal prediction judged on calibrated uncertainty with pre-registered holdouts on rates, credit, commodities, equities, revenue and earnings."
+experiments: "sdk_only"
 data_sources: ["US Treasury", "EIA", "Fama/French", "Moody's via FRED", "OptionMetrics", "Cboe", "Compustat", "SEC EDGAR"]
-outputs: ["results/exports/test_main.csv", "results/hypotheses/holdout_results.json", "web/data/metrics.json"]
+outputs: ["results/exports/test_main.csv", "results/hypotheses/holdout_results.json", "web/data/metrics.json", "results/live/forecasts.csv", "web/data/live.json"]

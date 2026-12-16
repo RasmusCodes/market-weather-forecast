@@ -84,3 +84,24 @@ def test_variance_forecasts_correlate_with_realised():
     df, _ = run_task(task, [GARCH(n_paths=400), Naive()], origins, seed=2, min_pairs=30)
     g = df[df.model == "garch"]
     assert np.corrcoef(g["mean"], g["y"])[0, 1] > 0.5
+
+
+def test_holdout_uses_the_registered_data_vintage(monkeypatch):
+    """A newer download must not add test-stage origins: build_task(data_end=...) cuts the data at the vintage,
+    so targets past it stay unrealised (NaN) and earlier values are unchanged."""
+    import pandas as pd
+
+    import mwf.features as F
+    from mwf.walkforward import REGISTERED_DATA_END, build_task, stage_data_end
+
+    dates = pd.bdate_range("2019-01-01", periods=400)
+    lvl = 2.0 + np.cumsum(np.random.default_rng(0).normal(0.0, 0.05, 400))
+    monkeypatch.setattr(F, "load", lambda table: pd.DataFrame({"date": dates, "ust10y": lvl}))
+    end = str(dates[299].date())
+    full, cut = F.load_series("UST10Y"), F.load_series("UST10Y", end=end)
+    assert cut.dates[-1] == dates[299] and cut.r.size == 299
+    np.testing.assert_array_equal(cut.r, full.r[:299])
+    t = build_task("UST10Y", "chg", 5, data_end=end)
+    assert np.isnan(t.y[-5:]).all() and np.isfinite(t.y[-6])
+    assert stage_data_end("UST10Y", "test") == REGISTERED_DATA_END["UST10Y"]
+    assert stage_data_end("UST10Y", "dev") is None and stage_data_end("EQ", "hist") is None

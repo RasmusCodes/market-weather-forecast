@@ -17,5 +17,8 @@ intermediate calculations in [`../figures/`](../figures/). The research terminal
 | 8 | [Scoring rules and tests](08_scoring_and_tests.md) | `scoring.py`, `distributions.py`, `stats.py` | quadrature; statsmodels HAC and multipletests |
 | 9 | [Implied volatility and market-implied distributions](09_options.md) | `options.py` | closed-form lognormal limit, Black-76 finite differences |
 
-Figures: `kernels_prior_samples.png`, `gp_conditioning.png`, `gp_mechanics.png`, `lml_landscape.png`,
-`blr_sequential.png`, `conformal_aci.png`, `rnd_steps.png` (from `python scripts/make_figures.py --only math`).
+Every figure is drawn from simulated data with a known answer and embedded in its chapter:
+`ols_intervals.png` (1), `blr_sequential.png` (2), `kernels_prior_samples.png` (3), `gp_conditioning.png`
+and `gp_mechanics.png` (4), `lml_landscape.png` (5), `conformal_aci.png` (6), `garch_fhs.png` (7),
+`scoring_crps.png` and `scoring_pit.png` (8), `rnd_steps.png` (9). Rebuild them with
+`python scripts/make_figures.py --only math`.

@@ -45,6 +45,13 @@ the contraction with $\partial K/\partial\theta$ uses the identity in chapter 3.
 * Walk-forward use: the first fit uses one restart; later refits (every 52 weeks) warm-start from the
   previous optimum without restarts, which keeps hyperparameters stable through time.
 
+![Data fit, complexity and the marginal likelihood over length scale and noise](../figures/lml_landscape.png)
+
+*40 simulated points, RBF kernel. The data-fit term is poor only for stiff, overconfident models
+(long length scale and little noise, bottom right); the complexity term penalises flexible or noisy
+ones (short length scale or large noise); their sum peaks in between. White arrows: L-BFGS-B runs from
+four starting points, all ending at the same optimum (red star).*
+
 ## Synthetic check
 
 `test_optimizer_reaches_same_optimum_as_sklearn`: from the same starting point, our optimum matches

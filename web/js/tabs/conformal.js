@@ -1,6 +1,6 @@
 // 06 Conformal: a synthetic stream with a volatility break (split vs normalised vs adaptive conformal), then the real
 // coverage of gp, gp+cp and gp+aci by task (metrics.json) and the pre-registered H3 results.
-import { h, card, controls, field, selectEl, slider, segmented, checkbox, button, note, grid, plotDiv, num, pct, g4, pval, kpi, sortableTable, verdict, clear, licBadge } from '../ui.js';
+import { h, card, controls, field, selectEl, slider, segmented, checkbox, button, note, grid, plotDiv, num, pct, g4, pval, kpi, sortableTable, verdict, clear, licBadge, synthBadge } from '../ui.js';
 import { chart, baseLayout, modelStyle, alpha, hline, vline } from '../plots.js';
 import { makeRng } from '../stats.js';
 import { taskTick } from '../data.js';
@@ -176,6 +176,7 @@ export async function mount(el, ctx) {
   el.append(
     card(null,
       controls(brkSl.el, gSl.el, wSl.el, field('Highlight misses of', hlSel), normCb.el, reseed),
+      h('p', { class: 'mwf-note' }, synthBadge('synthetic stream · the real results are further down')),
       note('y_t = σ_t ε_t with σ_t = 1 before t = 300 and the slider value after; the point forecast is 0. Split conformal uses the ⌈(n+1)(1 − a)⌉-th smallest absolute residual of the last W; the normalised version divides residuals by an EWMA volatility (λ = 0.94) and multiplies back; ACI updates its working miss level αₜ₊₁ = αₜ + γ(a − errₜ), which guarantees long-run coverage on any sequence. Target 90%.')),
     grid('mwf-gside',
       card(['Stream and intervals', '90% target, misses marked'], sPlot),

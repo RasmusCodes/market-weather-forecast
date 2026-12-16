@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/RasmusCodes/market-weather-forecast/schemas/holdout_results.schema.json",
+  "title": "results/hypotheses/holdout_results.json: every pre-registered holdout result (scripts/run_hypotheses.py)",
+  "description": "Strict JSON (NaN written as null). A family skipped for missing licensed data is {\"skipped\": <reason>}. Decision rules: docs/PREREGISTRATION.md, section 4.",
+  "type": "object",
+  "required": ["generated", "preregistration_commit", "H1_test", "H1_hist", "H3", "H4", "H5", "O", "P"],
+  "$defs": {
+    "dm": {
+      "type": "object",
+      "description": "Diebold-Mariano comparison of CRPS, a against b",
+      "required": ["a", "b", "crps_a", "crps_b", "skill", "dm"],
+      "properties": {
+        "a": {"type": "string"}, "b": {"type": "string"},
+        "crps_a": {"type": "number"}, "crps_b": {"type": "number"},
+        "skill": {"type": "number", "description": "1 - crps_a / crps_b"},
+        "dm": {"type": "number", "description": "DM statistic (HLN-corrected), negative favours a"},
+        "p_two": {"type": ["number", "null"]}, "p_a_better": {"type": ["number", "null"]},
+        "n": {"type": ["number", "null"]}, "n_rows": {"type": "number"}, "n_periods": {"type": "number"}
+      }
+    },
+    "h1_row": {
+      "allOf": [{"$ref": "#/$defs/dm"}],
+      "type": "object",
+      "required": ["task", "family", "p_holm", "win"],
+      "properties": {
+        "task": {"type": "string"}, "family": {"type": "string"},
+        "p_holm": {"type": "number", "description": "Holm-adjusted one-sided p across the family"},
+        "win": {"type": "boolean", "description": "p_holm < 0.05"},
+        "blr_crps": {"type": ["number", "null"]}, "gp_vs_blr_skill": {"type": ["number", "null"]},
+        "gp_vs_blr_dm": {"type": ["number", "null"]}, "gp_vs_blr_p": {"type": ["number", "null"]},
+        "gp_vs_blr_p_holm": {"type": ["number", "null"]}
+      }
+    },
+    "skippable": {"type": "object"}
+  },
+  "properties": {
+    "generated": {"type": "string", "format": "date-time"},
+    "preregistration_commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+    "H1_test": {"type": "array", "items": {"$ref": "#/$defs/h1_row"}},
+    "H1_hist": {"type": "array", "items": {"$ref": "#/$defs/h1_row"}},
+    "H3": {
+      "type": "object",
+      "properties": {
+        "summary": {"type": "object", "required": ["tasks", "aci_within_2.5pp", "H3a_supported", "kupiec_rejections_gp",
+                                                    "kupiec_rejections_aci", "H3b_supported", "independence_rejections"]},
+        "table": {"type": "array", "items": {"type": "object", "required": ["task", "model", "n", "cov90", "kupiec90_p", "indep90_p"]}}
+      }
+    },
+    "H4": {
+      "type": "object",
+      "description": "per onset rule (vol, dd): events, event_study rows (measure, n_events, mean_change, placebo_mean, placebo_sd, pvalue, p_holm, path) and early_warning rows (signal, auc, ci_low, ci_high, positives)",
+      "additionalProperties": {"type": "object", "properties": {"n_events": {"type": "integer"}, "events": {"type": "array"},
+                                                                "event_study": {"type": "array"}, "early_warning": {"type": "array"}}}
+    },
+    "H5": {
+      "type": "object",
+      "description": "per sample and cost (hist_cost2, hist_cost10, test_cost2, test_cost10): table rows per sizing rule (ann_return, ann_vol, sharpe, max_dd, avg_w, turnover_pa, n_weeks, rule, dSharpe_vs_constant, ci_low, ci_high, p_two_sided) and tests H5a-H5c (a, b, diff, ci_low, ci_high, pvalue, p_greater, n, p, p_holm)",
+      "additionalProperties": {"type": "object", "properties": {"table": {"type": "array"}, "tests": {"type": "object"}}}
+    },
+    "O": {
+      "type": "object",
+      "properties": {
+        "O1_iv_cal_vs_blr": {"$ref": "#/$defs/dm"}, "O1_extra_iv_raw_vs_blr": {"$ref": "#/$defs/dm"},
+        "O2_rnd_calibration": {"type": "object", "required": ["n", "cov50", "cov90", "cov95", "kupiec90_p", "ks_p", "berkowitz_p", "pit_mean", "crps"]},
+        "O3_rnd_vs_garch": {"$ref": "#/$defs/dm"}
+      }
+    },
+    "P": {
+      "type": "object",
+      "properties": {
+        "P1_guidance_cp_vs_gp": {"$ref": "#/$defs/dm"}, "P1_extra_guidance_vs_gp": {"$ref": "#/$defs/dm"},
+        "P2_semis_gp_vs_blr": {"$ref": "#/$defs/dm"}, "P2_roa_gp_vs_blr": {"$ref": "#/$defs/dm"}
+      }
+    }
+  }
+}

@@ -147,6 +147,10 @@ export function kpi(label, value, sub, cls = '') {
 export const LIC_TEXT = 'licensed data: derived statistics only';
 export const licBadge = (text = LIC_TEXT) => h('span', { class: 'mwf-badge lic', title: 'The underlying series is licensed; only metrics, PIT histograms and coverage are shown.' }, text);
 
+/** Marks a demo that runs on simulated data or on a prior alone: an illustration, never a result. */
+export const synthBadge = (text = 'synthetic data · illustration, not a result') =>
+  h('span', { class: 'mwf-badge plain', title: 'Generated in your browser from a known model; nothing here is market data.' }, text);
+
 /** Verdict chip with a symbol, so meaning never rests on colour alone. kind: ok | no | mixed */
 export function verdict(kind, text) {
   const sym = kind === 'ok' ? '✓' : kind === 'mixed' ? '◐' : '✗';

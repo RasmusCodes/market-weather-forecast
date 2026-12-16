@@ -17,7 +17,7 @@ from mwf.features import load_series, weekly_origins
 from mwf.panel_eval import conformal_panel, load_panel
 from mwf.research.sizing import run_sizing
 from mwf.research.stress import early_warning, event_study, onsets, uncertainty_series, weekly_market_state
-from mwf.walkforward import RESULTS
+from mwf.walkforward import REGISTERED_DATA_END, RESULTS
 
 REPO = RESULTS.parent
 PRE = json.loads((RESULTS / "preregistration.json").read_text(encoding="utf-8"))
@@ -135,7 +135,7 @@ def h4() -> dict:
     if not has_runs(("hist", "test"), "EQ-chg-h21"):
         return {"skipped": SKIPPED}
     fc = pd.concat([load_runs(s)["EQ-chg-h21"] for s in ("hist", "test")], ignore_index=True)
-    ds = load_series("EQ")
+    ds = load_series("EQ", end=REGISTERED_DATA_END["EQ"])          # onsets only inside the registered vintage
     allo = ds.dates[weekly_origins(ds.dates, "1927-01-01")]
     st = weekly_market_state(allo)
     holdout = pd.DatetimeIndex(sorted(fc["origin"].unique()))

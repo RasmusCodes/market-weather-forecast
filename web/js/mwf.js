@@ -11,6 +11,7 @@ setVersion(V);
 
 const TABS = [
   { id: 'overview', label: 'Overview', desc: 'The question, the pre-registered holdout results, data sources and stages.' },
+  { id: 'live', label: 'Live', desc: 'This week’s forecasts from the frozen models, written down before the outcome exists and scored when it arrives.' },
   { id: 'explorer', label: 'Forecast explorer', desc: 'A Gaussian process fitted live in your browser to an open market series, with hyperparameter optimisation.' },
   { id: 'kernels', label: 'Kernel lab', desc: 'Covariance functions, sums and products of kernels, and what their prior samples look like.' },
   { id: 'mechanics', label: 'GP mechanics', desc: 'Inside one fit: K, its Cholesky factor, the weights α, the mean as a sum of kernels, and the likelihood surface.' },

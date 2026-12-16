@@ -33,8 +33,10 @@ from .linear import OLS
 # g_mean4 is NOT a feature: with log growth rates g_yoy1 = 4 * g_mean4 exactly, which makes OLS singular
 SEMIS_FEATURES = ["g_seq1", "g_seq2", "g_yoy1", "seas_g1", "seas_g_avg", "g_std8", "log_rev_l1", "days_ratio"]
 ROA_FEATURES = ["roa", "roa_l1", "log_at", "sales_growth"]
+# The semis test stage ends with the registered data vintage (last origin 2026-11-10 21:00 UTC), so a newer panel
+# download cannot add holdout quarters (see walkforward.REGISTERED_DATA_END).
 PANEL_STAGES = {
-    "semis": {"dev": ("2013-01-01", "2020-12-31"), "test": ("2021-01-01", "2100-01-01")},
+    "semis": {"dev": ("2013-01-01", "2020-12-31"), "test": ("2021-01-01", "2026-11-10 23:59:59")},
     "roa": {"dev": (1980, 2004), "test": (2005, 2023)},
 }
 
@@ -99,7 +101,8 @@ def run_panel(app: str, stage: str, gp_kernel: str = "matern52", seed: int = 202
         feats, target = SEMIS_FEATURES, "y_rev"
         naive_col, roll_col = "seas_g1", "g_mean4"
         start, end = PANEL_STAGES["semis"][stage]
-        periods = sorted(df.loc[(df["origin"] >= start) & (df["origin"] <= end), "period"].unique())
+        df = df[df["origin"] <= pd.Timestamp(end)]        # nothing after the stage's end, not even in its last quarter
+        periods = sorted(df.loc[df["origin"] >= start, "period"].unique())
     elif app == "roa":
         df = roa_frame()
         df["roll_point"] = 0.5 * (df["roa"] + df["roa_l1"])

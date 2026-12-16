@@ -27,6 +27,7 @@ mean, sd_y = gp.predict(X_new, return_std=True, include_noise=True)
 | `mwf info` | sources, licence classes, processed tables |
 | `mwf data [--only ...]` | build `data/processed` (local inputs or public fetchers) |
 | `mwf demo [--days N]` | synthetic walk-forward demo, no data needed |
+| `mwf live [--no-refresh] [--no-export]` | refresh Treasury and EIA data, append new live forecasts, score matured ones, write `web/data/live.json` |
 | `mwf serve [--port 8852]` | local HTTP API at http://127.0.0.1:8852 (needs `pip install -e ".[api]"`, which includes uvicorn) |
 | `python scripts/run_walkforward.py --stage dev|test|hist --suite main|kernels` | walk-forward runs (resumable) |
 | `python scripts/run_panels.py --stage dev|test` | revenue-growth and ROA panels |
@@ -50,11 +51,20 @@ mean, sd_y = gp.predict(X_new, return_std=True, include_noise=True)
 
 | File | Schema |
 |---|---|
-| `rts.yaml` | terminal manifest: name, category, summary, data_sources, outputs |
-| `results/rts_experiments.json` | list of `{name, metrics{...}, oos, costs, result_kind, period, hypothesis, verdict, dataset, logged}` |
+| `rts.yaml` | terminal manifest: name, category, summary, data_sources, outputs; `experiments: sdk_only` makes `results/rts_experiments.json` the experiment list |
+| `results/rts_experiments.json` | list of `{name, metrics{...}, oos, costs, result_kind, period, hypothesis, verdict, dataset, logged}` ([schema](../schemas/rts_experiment.schema.json)) |
 | `results/exports/<stage>_main.csv|json` | metrics with `experiment_id`; JSON adds a header (below) and `data_provenance` |
-| `results/hypotheses/holdout_results.json` | every pre-registered test (H1, H3, H4, H5, O, P) with effect sizes and p-values |
+| `results/hypotheses/holdout_results.json` | every pre-registered test (H1, H3, H4, H5, O, P) with effect sizes and p-values ([schema](../schemas/holdout_results.schema.json)) |
 | `results/exports/forecasts/<task>_test.csv` | (local, open-data tasks) row-level forecasts |
+| `results/live/forecasts.csv` | the live ledger, one row per task, model and origin ([schema](../schemas/live_forecast_row.schema.json), below) |
+
+**Experiments for the quant terminal.** 53 entries, one per pre-registered test: 31 H1 comparisons
+(test and history stages), H3a/H3b, eight H4 early-warning tests, six H5 sizing rules at 2 bp, O1-O3,
+P1 and two P2 panels. Metric names come from the terminal's vocabulary (`p_value`, `n_obs`, `sharpe`,
+`max_drawdown`, `turnover`, `hit_rate`, `auc`, ...); `p_value` is Holm-adjusted where the registration
+says so. `result_kind` is `forecast_evaluation` (scored out-of-sample forecasts), `statistical_study`
+(H4) or `historical_backtest` (H5). The terminal reads at most 60 entries, so the export refuses to
+write more.
 
 JSON header (all exports): `schema` (e.g. `mwf.metrics/1`), `project`, `model_version`, `generated`
 (UTC ISO time), `git_commit`, `preregistration_commit`. Experiment ids: `mwf:<stage>:<task>[:<model>]`.
@@ -82,4 +92,23 @@ JSON header (all exports): `schema` (e.g. `mwf.metrics/1`), `project`, `model_ve
 q0.950, q0.975, y, pit, crps` — the predictive distribution summarised by its mean, sd and quantiles,
 the realised target `y`, its PIT value and CRPS.
 
-JSON Schema files: [`schemas/`](../schemas/).
+### Live ledger row (`results/live/forecasts.csv`)
+
+| column | meaning |
+|---|---|
+| `experiment_id`, `task`, `series`, `kind`, `h`, `model`, `family`, `dist`, `origin` | `mwf:live:<task>:<model>:<origin>`; the origin is the last complete weekly close in the data |
+| `units`, `data_through`, `created_at`, `n_train` | target units, last observation in the data, UTC time the forecast was made, training rows |
+| `strictly_live` | true only if made before the first day of the target window (New York business days) |
+| `window_start_est`, `target_end_est` | first and last business day of the target window (US federal holidays) |
+| `model_version`, `git_commit`, `gp_kernel`, `gp_time_kernel`, `data_sha256` | code version (`+dirty` if `src/` had uncommitted changes), the frozen kernels, hash of the input table |
+| `mean`, `std`, `q0.010` ... `q0.990` | predictive mean, sd and the 1st to 99th percentiles |
+| `forecast_hash` | first 16 hex digits of SHA-256 over the id, creation time, mean, sd and percentiles |
+| `y`, `target_end`, `scored_at`, `pit`, `crps_q`, `hit50`, `hit90`, `hit98` | filled once the outcome is published: realised value, PIT, CRPS from the 99 percentiles, central-interval hits |
+
+Rules: rows are only appended, never edited (`mwf live` refuses to run if a stored hash no longer
+matches or an id repeats); a task whose newest observation is more than 14 days old is skipped; a task
+whose outcome is already in the data is never logged.
+
+JSON Schema files: [`schemas/`](../schemas/) — `metrics_row`, `forecast_row`, `live_forecast_row`,
+`rts_experiment` and `holdout_results`; `tests/test_rts_export.py` checks that they parse and that their
+required fields are the ones the code writes.

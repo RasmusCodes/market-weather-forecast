@@ -42,12 +42,18 @@ def test_downloads_are_cached_unless_refresh(fake_net):
     assert len(fetched) == 2
 
 
-def test_treasury_years_refresh_only_the_current_year(fake_net):
+def test_treasury_years_refresh_only_the_current_and_previous_year(fake_net):
     year = dt.date.today().year
-    folder, fetched = B._fetch_treasury_years(range(year - 2, year + 1))
-    assert len(fetched) == 3 and folder.name == "ust"
-    _, fetched = B._fetch_treasury_years(range(year - 2, year + 1))
-    assert [f["url"] for f in fetched] == [B.SOURCES["ust_par"].url.format(year=year)]
+    folder, fetched = B._fetch_treasury_years(range(year - 3, year + 1))
+    assert len(fetched) == 4 and folder.name == "ust"
+    _, fetched = B._fetch_treasury_years(range(year - 3, year + 1))
+    assert [f["url"] for f in fetched] == [B.SOURCES["ust_par"].url.format(year=y) for y in (year - 1, year)]
+
+
+def test_refresh_bypasses_local_copies(tmp_path, monkeypatch, fake_net):
+    monkeypatch.setattr(B, "find_local", lambda ds: tmp_path)          # an older sibling copy exists
+    path, fetched = B.obtain("eia_spot", refresh=True)
+    assert len(fetched) == 2 and path == B.RAW / "eia"
 
 
 def test_local_copies_win_and_licensed_data_is_never_downloaded(tmp_path, monkeypatch):

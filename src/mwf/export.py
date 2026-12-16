@@ -268,30 +268,174 @@ def export_web(hyp: dict | None = None) -> list[str]:
     return written
 
 
+DOWNLOADS = {   # web/data/downloads: file -> (stage, description); manifest.json is written from this
+    "test_main.csv": ("test", "Holdout, origins 2015-2026: one row per task and model. CRPS, skill vs naive, Diebold-Mariano "
+                      "statistics and p-values vs naive and vs the pre-registered best simple model, coverage and width of the "
+                      "50/80/90/95% intervals, interval score, Kupiec, Christoffersen, KS and Berkowitz p-values, PIT mean, "
+                      "log score, QLIKE (variance tasks)."),
+    "hist_main.csv": ("hist", "Holdout, US equity tasks, origins 1936-1999: same columns as test_main."),
+    "dev_main.csv": ("dev", "Development stage, origins 2000-2014 (model building, never a test): same columns as test_main."),
+    "test_panels.csv": ("test", "Panels in the holdout: semiconductor revenue growth (all and guided quarters) and S&P 500 ROA "
+                        "(licensed, derived only); per panel and model CRPS, skill, DM tests on period-averaged CRPS, coverage, PIT."),
+    "dev_panels.csv": ("dev", "Panels in the development stage: same columns as test_panels."),
+    "dev_kernels.csv": ("dev", "Kernel study behind the frozen configuration: CRPS, within-task rank and skill vs naive of each "
+                        "kernel for the feature GP (family gp) and the time GP (family gpt)."),
+    "holdout_results.json": ("test + hist", "Every pre-registered holdout result: H1 (test and history, Holm), H1b, H3 summary "
+                             "and table, H4 event studies and early-warning AUCs, H5 sizing tables and tests at 2 and 10 bp, "
+                             "options tests O1-O3 and panel tests P1-P2, with the pre-registration commit."),
+    "live_forecasts.csv": ("live", "Live ledger (mwf.live): forecasts of the frozen models for Treasury yields, Brent and Henry "
+                           "Hub, written before the outcome existed - mean, sd, 99 percentiles, creation time, strictly-live "
+                           "flag, forecast hash - and, once matured, the outcome, PIT, quantile CRPS and interval hits."),
+}
+
+
+def write_downloads_manifest() -> dict:
+    """web/data/downloads/manifest.json with the real sizes and row counts of the files present.
+
+    Sizes are counted with LF line endings, as the repository stores and serves the files (.gitattributes
+    eol=lf); pandas writes CRLF on Windows, which would otherwise inflate them by one byte per line."""
+    dl = WEB / "downloads"
+    files = []
+    for name, (stage, desc) in DOWNLOADS.items():
+        p = dl / name
+        if not p.exists():
+            continue
+        data = p.read_bytes().replace(b"\r\n", b"\n")
+        rows = data.count(b"\n") - 1 if p.suffix == ".csv" else None
+        files.append({"name": name, "bytes": len(data), "rows": rows, "stage": stage, "description": desc})
+    man = {"schema": "mwf.downloads/1", "generated": dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds"),
+           "note": "Written for the web terminal's Downloads tab. Licensed series appear only as derived statistics.",
+           "files": files}
+    _dump(dl / "manifest.json", man)
+    return man
+
+
+RTS_OUTPUTS = ["results/exports/test_main.csv", "results/hypotheses/holdout_results.json", "web/data/metrics.json",
+               "results/live/forecasts.csv", "web/data/live.json"]
+RTS_MAX_ENTRIES = 60          # the terminal reads the first 60 entries of a results file
+
+
+def _metric_dict(**kv) -> dict:
+    """Drop missing values: the terminal reads numbers only."""
+    out = {}
+    for k, v in kv.items():
+        if v is None or (isinstance(v, float) and not math.isfinite(v)):
+            continue
+        out[k] = round(float(v), 6) if isinstance(v, float) else v
+    return out
+
+
+def rts_experiments(hyp: dict) -> list[dict]:
+    """Every pre-registered result as one entry in the quant terminal's vocabulary (docs/SDK.md there):
+    metric names from its list (p_value, n_obs, auc, sharpe, max_drawdown in percent, turnover, hit_rate in
+    percent); other keys are kept for readers and ignored by the terminal. Result kinds: forecast_evaluation
+    (scored out-of-sample forecasts), historical_backtest (sizing rules after costs)."""
+    exps: list[dict] = []
+
+    def add(name, metrics, kind, period, hypothesis, verdict, dataset, costs="not applicable"):
+        exps.append({"name": name, "metrics": metrics, "oos": True, "costs": costs, "result_kind": kind, "period": period,
+                     "hypothesis": hypothesis, "verdict": verdict, "dataset": dataset})
+
+    panel_period = {"panel:semis": "2021-2026", "panel:roa": "fiscal years 2005-2023"}   # panel.PANEL_STAGES['test']
+    for key, stage_period in (("H1_test", "2015-2026"), ("H1_hist", "1936-1999")):
+        for r in hyp.get(key, []):
+            period = panel_period.get(r["task"], stage_period)
+            add(f"H1 GP vs {r['b']}, {r['task']}, {period}: CRPS skill {r['skill']:+.1%}",
+                _metric_dict(p_value=r["p_holm"], n_obs=r.get("n") if r.get("n") is not None else r.get("n_rows"),
+                             p_unadjusted=r["p_a_better"], crps_gp=r["crps_a"], crps_benchmark=r["crps_b"], crps_skill=r["skill"]),
+                "forecast_evaluation", period, "H1", "supported" if r["win"] else "not supported", r["task"])
+    h3 = (hyp.get("H3") or {}).get("summary")
+    if h3:
+        n = h3["tasks"]
+        add(f"H3a GP+ACI 90% intervals within 2.5 pp of nominal coverage on {h3['aci_within_2.5pp']}/{n} tasks "
+            "(hit_rate = share of tasks)", _metric_dict(hit_rate=100.0 * h3["aci_share_within"], n_obs=n),
+            "forecast_evaluation", "2015-2026", "H3a", "supported" if h3["H3a_supported"] else "not supported",
+            f"{n} time-series tasks")
+        ok = n - h3["kupiec_rejections_aci"]
+        add(f"H3b GP+ACI 90% intervals pass Kupiec's test on {ok}/{n} tasks, raw GP on {n - h3['kupiec_rejections_gp']}/{n} "
+            "(hit_rate = share of tasks)", _metric_dict(hit_rate=100.0 * ok / n, n_obs=n),
+            "forecast_evaluation", "2015-2026", "H3b", "supported" if h3["H3b_supported"] else "not supported",
+            f"{n} time-series tasks")
+    labels = {"garch": "GARCH sd", "hetgp": "heteroscedastic GP sd", "gp": "GP total sd", "gp_epistemic": "GP epistemic sd"}
+    for rule, rname in (("vol", "volatility"), ("dd", "drawdown")):
+        h4 = (hyp.get("H4") or {}).get(rule)
+        if not isinstance(h4, dict) or "event_study" not in h4:
+            continue
+        auc = {e["signal"]: e for e in h4["early_warning"]}
+        rv = next((e["auc"] for s, e in auc.items() if s.startswith("realized_vol")), None)
+        for ev in h4["event_study"]:
+            if ev["measure"] not in labels or ev["measure"] not in auc:
+                continue
+            a = auc[ev["measure"]]
+            adds = rv is not None and a["ci_low"] > rv
+            add(f"H4 {rname}-rule onsets: {labels[ev['measure']]} 8-week change {ev['mean_change']:+.3f} (placebo "
+                f"{ev['placebo_mean']:+.3f}); early-warning AUC {a['auc']:.3f} [{a['ci_low']:.3f}, {a['ci_high']:.3f}] vs "
+                f"realized vol {rv:.3f} ({'adds' if adds else 'adds no'} early warning)",
+                _metric_dict(p_value=ev["p_holm"], auc=a["auc"], n_obs=ev["n_events"]),
+                "statistical_study", "1936-1999 + 2015-2026", "H4", "supported" if ev["p_holm"] < 0.05 else "not supported",
+                "US equity market (Fama/French), EQ-chg-h21 uncertainty")
+    for key, period in (("hist_cost2", "1936-1999"), ("test_cost2", "2015-2026")):   # registered cost: 2 bp per unit turnover
+        v = (hyp.get("H5") or {}).get(key)
+        if not isinstance(v, dict) or "tests" not in v:      # skipped without the history-stage runs
+            continue
+        table = {r["rule"]: r for r in v["table"]}
+        for tname, t in v["tests"].items():
+            ra, rb = table.get(t["a"], {}), table.get(t["b"], {})
+            add(f"{tname} {t['a']} vs {t['b']}, {period}, 2 bp costs: net Sharpe {ra.get('sharpe', float('nan')):.3f} vs "
+                f"{rb.get('sharpe', float('nan')):.3f}",
+                _metric_dict(sharpe=ra.get("sharpe"), max_drawdown=100.0 * ra["max_dd"] if "max_dd" in ra else None,
+                             turnover=ra.get("turnover_pa"), p_value=t["p_holm"], n_obs=t["n"], sharpe_diff=t["diff"],
+                             p_unadjusted=t["p"]),
+                "historical_backtest", period, tname, "supported" if t["p_holm"] < 0.05 and t["diff"] > 0 else "not supported",
+                "US equity market (Fama/French), weekly", costs="2 bp per unit turnover")
+    o, p = hyp.get("O") or {}, hyp.get("P") or {}
+    if "O1_iv_cal_vs_blr" in o:
+        r = o["O1_iv_cal_vs_blr"]
+        add(f"O1 calibrated implied vol vs Bayesian regression, S&P 500 21-day realized variance: CRPS skill {r['skill']:+.1%}",
+            _metric_dict(p_value=r["p_a_better"], n_obs=r["n"], crps_skill=r["skill"]), "forecast_evaluation", "2015-2026",
+            "O1", "supported" if r["p_a_better"] < 0.05 else "not supported", "S&P 500 (OptionMetrics, derived)")
+    if "O2_rnd_calibration" in o:
+        r = o["O2_rnd_calibration"]
+        add(f"O2 risk-neutral density as a forecast: 90% interval covered {r['cov90']:.1%} (Kupiec p {r['kupiec90_p']:.2f}), "
+            f"50% interval {r['cov50']:.1%}, PIT mean {r['pit_mean']:.2f} (p_value = KS test of PIT uniformity)",
+            _metric_dict(p_value=r["ks_p"], n_obs=r["n"], berkowitz_p=r["berkowitz_p"], kupiec90_p=r["kupiec90_p"]),
+            "forecast_evaluation", "2015-2026", "O2", "miscalibrated (PIT not uniform)" if r["ks_p"] < 0.05 else "calibrated",
+            "S&P 500 (OptionMetrics, derived)")
+    if "O3_rnd_vs_garch" in o:
+        r = o["O3_rnd_vs_garch"]
+        add(f"O3 risk-neutral density vs GARCH, S&P 500 21-day returns: CRPS skill {r['skill']:+.1%}",
+            _metric_dict(p_value=r["p_two"], n_obs=r["n"], crps_skill=r["skill"]), "forecast_evaluation", "2015-2026", "O3",
+            ("density better" if r["skill"] > 0 else "GARCH better") if r["p_two"] < 0.05 else "no difference",
+            "S&P 500 (OptionMetrics, derived)")
+    for k, hyp_id, desc, pkey in (("P1_guidance_cp_vs_gp", "P1", "guidance + conformal vs GP, semiconductor revenue growth", "p_a_better"),
+                                  ("P2_semis_gp_vs_blr", "P2", "GP vs Bayesian regression, semiconductor revenue growth", "p_two"),
+                                  ("P2_roa_gp_vs_blr", "P2", "GP vs Bayesian regression, S&P 500 next-year ROA", "p_two")):
+        if k in p:
+            r = p[k]
+            sig = r[pkey] < 0.05
+            verdict = ("supported" if sig and r["skill"] > 0 else "not supported") if pkey == "p_a_better" else \
+                      (("GP better" if r["skill"] > 0 else "BLR better") if sig else "no difference")
+            add(f"{hyp_id} {desc}: CRPS skill {r['skill']:+.1%}",
+                _metric_dict(p_value=r[pkey], n_obs=r.get("n_rows"), crps_skill=r["skill"], periods=r.get("n_periods")),
+                "forecast_evaluation", panel_period["panel:roa" if "roa" in k else "panel:semis"], hyp_id, verdict,
+                "S&P 500 Compustat (derived)" if "roa" in k else "semiconductor panel (SEC filings)")
+    logged = dt.datetime.now().isoformat(timespec="seconds")
+    for e in exps:
+        e["logged"] = logged
+    if len(exps) > RTS_MAX_ENTRIES:
+        raise ValueError(f"{len(exps)} experiments: the terminal reads only the first {RTS_MAX_ENTRIES}")
+    return exps
+
+
 def write_rts_files(hyp: dict) -> None:
-    """Manifest and experiment list for the RTS quant terminal (sdk/rts_sdk.py conventions)."""
+    """Manifest and experiment list for the RTS quant terminal (sdk/rts_sdk.py conventions). `experiments: sdk_only`
+    makes this log the project's experiment list, so results are never inferred (and mislabelled) from the prose."""
     lines = ["# RTS quant terminal manifest (optional). See quant-terminal/sdk/rts_sdk.py.",
              'name: "Market Weather Forecast"', 'category: "research_tools"',
              'summary: "Probabilistic forecasting lab: GPs, Bayesian regression, GARCH and conformal prediction judged on '
              'calibrated uncertainty with pre-registered holdouts on rates, credit, commodities, equities, revenue and earnings."',
+             'experiments: "sdk_only"',
              'data_sources: ["US Treasury", "EIA", "Fama/French", "Moody\'s via FRED", "OptionMetrics", "Cboe", "Compustat", "SEC EDGAR"]',
-             'outputs: ["results/exports/test_main.csv", "results/hypotheses/holdout_results.json", "web/data/metrics.json"]']
+             "outputs: [" + ", ".join(json.dumps(o) for o in RTS_OUTPUTS) + "]"]
     (REPO / "rts.yaml").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    exps = []
-    for r in hyp.get("H1_test", []):
-        exps.append({"name": f"H1 GP vs {r['b']}: {r['task']}", "metrics": {"crps_gp": r["crps_a"], "crps_benchmark": r["crps_b"],
-                     "skill": r["skill"], "p_value": r["p_a_better"], "p_holm": r["p_holm"]},
-                     "oos": True, "costs": "not applicable", "result_kind": "out_of_sample_forecast", "period": "2015-2026",
-                     "hypothesis": "H1", "verdict": "supported" if r["win"] else "not supported", "dataset": r["task"]})
-    for key, v in hyp.get("H5", {}).items():
-        if not isinstance(v, dict) or "tests" not in v:      # skipped without the history-stage runs
-            continue
-        for tname, t in v["tests"].items():
-            exps.append({"name": f"{tname} {t['a']} vs {t['b']} ({key})", "metrics": {"sharpe_diff": t["diff"], "p_value": t["p"],
-                         "p_holm": t["p_holm"]}, "oos": True, "costs": "stated" if "cost" in key else None,
-                         "result_kind": "historical_backtest", "period": "1936-1999" if key.startswith("hist") else "2015-2026",
-                         "hypothesis": tname, "verdict": "supported" if t["p_holm"] < 0.05 and t["diff"] > 0 else "not supported",
-                         "dataset": "US equity market (Fama/French)"})
-    for e in exps:
-        e["logged"] = dt.datetime.now().isoformat(timespec="seconds")
-    _dump(RESULTS / "rts_experiments.json", exps)
+    _dump(RESULTS / "rts_experiments.json", rts_experiments(hyp))

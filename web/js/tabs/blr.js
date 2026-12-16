@@ -1,6 +1,6 @@
 // 05 Bayesian regression: a line learned one point at a time. Posterior over (w0, w1), predictive band and posterior
 // lines, and the predictive at x*: Normal when the noise variance is known, Student-t when it is unknown (NIG prior).
-import { h, card, controls, slider, segmented, button, checkbox, note, grid, plotDiv, num, g4, clear } from '../ui.js';
+import { h, card, controls, slider, segmented, button, checkbox, note, grid, plotDiv, num, g4, clear, synthBadge } from '../ui.js';
 import { chart, baseLayout, seqScale, alpha } from '../plots.js';
 import { makeRng, normPdf, tPdf, tQuantile, Z } from '../stats.js';
 
@@ -190,7 +190,8 @@ export async function mount(el) {
     card(null,
       controls(nSl.el, add1, add5, play, reset, newData),
       controls(h('div', { class: 'mwf-field' }, h('label', null, 'Noise variance'), modeSeg.el), prSl.el, sgSl.el, xsSl.el, zoomCb.el, logCb.el),
-      note(`Data: y = ${W_TRUE[0]} + ${W_TRUE[1]}·x + ε, ε ~ N(0, σ²). Known σ²: Gaussian prior w ~ N(0, s²I), Gaussian posterior and predictive. Unknown σ²: Normal-Inverse-Gamma prior (σ² ~ IG(${A0}, ${B0}), w | σ² ~ N(0, σ²V₀)); integrating σ² out gives a bivariate Student-t posterior for w and a Student-t predictive with 2aₙ = ${2 * A0} + n degrees of freedom: heavier tails while σ² is uncertain, converging to the Normal as n grows.`)),
+      h('p', { class: 'mwf-note' }, synthBadge()),
+      note(`Simulated data with a known answer: y = ${W_TRUE[0]} + ${W_TRUE[1]}·x + ε, ε ~ N(0, σ²). Known σ²: Gaussian prior w ~ N(0, s²I), Gaussian posterior and predictive. Unknown σ²: Normal-Inverse-Gamma prior (σ² ~ IG(${A0}, ${B0}), w | σ² ~ N(0, σ²V₀)); integrating σ² out gives a bivariate Student-t posterior for w and a Student-t predictive with 2aₙ = ${2 * A0} + n degrees of freedom: heavier tails while σ² is uncertain, converging to the Normal as n grows.`)),
     grid('mwf-g3',
       card(['Posterior over (w₀, w₁)', 'filled: posterior, dotted: prior'], cPlot),
       card(['Predictive band and posterior lines', '90% interval'], dPlot),

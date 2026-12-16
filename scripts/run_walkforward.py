@@ -49,9 +49,9 @@ def run_one(spec, stage: str, suite: str, force: bool, kernels: str = "frozen") 
     from mwf.data.build import load_manifest
     from mwf.features import SERIES
     from mwf.forecasters import GP, GPTime, default_models
-    from mwf.walkforward import RESULTS, build_task, is_level, run_task, save_run, stage_origins
+    from mwf.walkforward import RESULTS, build_task, is_level, run_task, save_run, stage_data_end, stage_origins
 
-    task = build_task(*spec)
+    task = build_task(*spec, data_end=stage_data_end(spec[0], stage))
     label = task.name if suite == "main" else f"{suite}__{task.name}"
     out = RESULTS / "runs" / stage / f"{label}.parquet"
     if out.exists() and not force:

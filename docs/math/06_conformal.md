@@ -53,6 +53,14 @@ inside the bound above (`test_aci_long_run_coverage_under_shift`). The $\alpha_t
 MAPIE's `TimeSeriesRegressor` with its symmetric absolute score (MAPIE's default for time series is an
 asymmetric signed-residual variant).
 
+![Split conformal and ACI after a volatility break](../figures/conformal_aci.png)
+
+*Simulated data: volatility triples at t = 750; both methods use the same 200 calm calibration
+scores. Split conformal covers 92% before the break and 43% after. ACI covers 90% before and 86% after,
+but 60% of its intervals after the break are infinite (drawn at ±15): no finite quantile of calm
+scores is wide enough, so ACI meets its long-run target by alternating between too narrow and
+infinite. Long-run coverage, not useful intervals — the price stated above.*
+
 ## Multi-step forecasts without look-ahead
 
 An $h$-step forecast made at origin $t$ is scored at $t+h$. `conformalize_stream` therefore calibrates

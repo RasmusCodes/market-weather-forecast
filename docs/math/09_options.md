@@ -28,6 +28,15 @@ $$ g(k) = \Big(1-\frac{kw'}{2w}\Big)^2 - \frac{w'^2}{4}\Big(\frac1w+\frac14\Big)
 For a flat smile $g = 1$ and $p$ is the lognormal density $\mathcal N(-w/2, w)$ of $\log(S_T/F)$. $g<0$
 anywhere is butterfly arbitrage (negative probability).
 
+![From an implied-volatility smile to a risk-neutral density](../figures/rnd_steps.png)
+
+*A synthetic 30-day index smile with a downward skew (17 quotes, red dots). The steps: the smile in
+log-moneyness, the Black-76 call prices it implies, Durrleman's g(k), and the density of log(S_T/F).
+g(k) is positive over the plotted range, so the density is valid there; it turns slightly negative
+only far out in the extrapolated left wing (k < −1.2, a fall of more than 70%), where a density would
+need a smile model with arbitrage-free wings. Compared with a flat smile at the at-the-money level
+(the lognormal), the skew moves probability into the left tail.*
+
 ## The real surface and three lessons
 
 OptionMetrics' 30-day S&P 500 surface gives implied vols at deltas ±10…±50. Converting to $k$ and

@@ -45,14 +45,32 @@ then for a cached download in `data/raw/`, and otherwise downloads the open sour
 | Table | Downloaded from | Files |
 |---|---|---|
 | `equity_market` | Kenneth French data library | `F-F_Research_Data_Factors_daily_CSV.zip` |
-| `rates` | home.treasury.gov, one CSV per year 1990 onward (the current year is always refreshed) | 37 CSVs |
+| `rates` | home.treasury.gov, one CSV per year 1990 onward (the current and previous years are always downloaded again) | 37 CSVs |
 | `commodities` | eia.gov history spreadsheets | `RBRTEd.xls`, `RNGWHHDd.xls` |
 | `semis` | the public [earnings-engine](https://github.com/RasmusCodes/earnings-engine) repository | `out/panel.csv` |
 
-`--refresh` downloads them again. Every download is listed in the manifest (`fetched`: URL and time).
-Checked on 2026-12-07 from a copy of the repository with no local data: all four tables built, and on
-every date they share with the copies used for the published results the values are identical (zero
-difference); the downloads only add the days since (rates and commodities to early December 2026).
+`--refresh` ignores local copies and cached files and downloads everything again. Every download is
+listed in the manifest (`fetched`: URL and time). Checked on 2026-12-07 from a copy of the repository
+with no local data: all four tables built, and on every date they share with the copies used for the
+published results the values are identical (zero difference); the downloads only add the days since
+(rates and commodities to early December 2026).
+
+**Newer data do not change the holdout.** The test stage ends at the data end dates of the
+registration (`REGISTERED_DATA_END` in `src/mwf/walkforward.py`: equity 2026-09-30, Treasury 2026-11-20,
+credit 2026-11-19, Brent and Henry Hub 2026-11-17, S&P 500 2025-08-29; the semiconductor panel at its last
+registered origin, 2026-11-10). On 2026-12-14, with rates refreshed to 2026-12-11 and commodities to
+2026-12-08, re-running the published 21-day Henry Hub and 10-year Treasury tasks reproduced all
+5,589 stored forecasts of each exactly; without the pin each would have gained three holdout weeks.
+Observations after those dates are used only by the live ledger.
+
+## Live data
+
+`mwf live` downloads the current Treasury and EIA files on every run (`--no-refresh` uses what is
+on disk), then forecasts from the newest complete week. Treasury yields are published the same day;
+EIA spot prices arrive several days late, so their forecasts are usually made after the target window
+has started and are flagged `strictly_live = false` and scored separately (see
+[API.md](API.md#live-ledger-row-resultsliveforecastscsv)). Equity (Kenneth French) data are monthly
+releases and are not forecast live.
 
 Licensed data are never downloaded by this project:
 

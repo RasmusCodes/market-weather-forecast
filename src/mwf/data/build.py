@@ -134,10 +134,12 @@ def build_equity(refresh: bool = False) -> pd.DataFrame:
 
 
 def build_rates(refresh: bool = False) -> pd.DataFrame:
-    src = find_local(SOURCES["ust_par"])
+    # refresh: skip any sibling copy; the yearly files then come from data/raw/ust, where the current and previous
+    # year are always re-downloaded and finished years are reused (Treasury does not revise them)
+    src = None if refresh else find_local(SOURCES["ust_par"])
     fetched: list[dict] = []
     if src is None:
-        src, fetched = _fetch_treasury_years(range(1990, dt.date.today().year + 1), refresh)
+        src, fetched = _fetch_treasury_years(range(1990, dt.date.today().year + 1))
     df = parse_treasury_dir(src)
     record("rates", df, ["ust_par"], [src], "Par yields in percent; 2-year from 1990-01, 3-month and 10-year from 1990-01.",
            fetched=fetched)
@@ -287,11 +289,12 @@ def _fetch(url: str, dest: Path) -> Path:
 
 def obtain(ds_id: str, refresh: bool = False) -> tuple[Path, list[dict]]:
     """Local sibling copy if one exists; else the cached download in data/raw; else download now.
+    refresh=True always downloads (ignoring local copies, which may be older).
 
     Returns (path, fetched): path is the file, or the folder for multi-file sources; `fetched` lists
     the downloads made by this call (empty when nothing was downloaded).
     """
-    local = find_local(SOURCES[ds_id])
+    local = None if refresh else find_local(SOURCES[ds_id])
     if local is not None:
         return local, []
     fetched, paths = [], []
@@ -305,13 +308,14 @@ def obtain(ds_id: str, refresh: bool = False) -> tuple[Path, list[dict]]:
 
 
 def _fetch_treasury_years(years, refresh: bool = False) -> tuple[Path, list[dict]]:
-    """One CSV per calendar year; the current year is always re-downloaded (it grows daily)."""
+    """One CSV per calendar year; the current year (it grows daily) and the previous one (its last days may have
+    arrived after the cached copy was taken) are always re-downloaded."""
     folder = RAW / "ust"
     this_year = dt.date.today().year
     fetched = []
     for y in years:
         dest = folder / f"daily_treasury_yield_curve_{y}.csv"
-        if refresh or y == this_year or not dest.exists():
+        if refresh or y >= this_year - 1 or not dest.exists():
             url = SOURCES["ust_par"].url.format(year=y)
             _fetch(url, dest)
             fetched.append({"url": url, "retrieved_at": _now()})

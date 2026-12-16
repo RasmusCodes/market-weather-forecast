@@ -41,6 +41,15 @@ is consistent under heteroscedasticity and autocorrelation up to lag $L$. Bartle
 middle matrix positive semi-definite. The same long-run variance underlies the Diebold-Mariano test
 (chapter 8).
 
+![OLS intervals and HAC standard errors on simulated data](../figures/ols_intervals.png)
+
+*Simulated data with a known answer. Left: 95% intervals for the mean and for a new observation;
+both widen outside the data (shaded). Middle and right: 1,000 samples of n = 200 with an AR(1)
+regressor and AR(1) errors (same ρ) and a true slope of 0.5. A nominal 5% test rejects the true slope
+in 5.0%, 7.3%, 16.4% and 52.6% of samples at ρ = 0, 0.3, 0.6, 0.9 with classical standard errors, and
+in 5.7%, 7.4%, 8.4% and 28.1% with Newey-West (4 lags). HAC is much better, but not exact when
+persistence is high.*
+
 ## Role in the lab
 
 `ols` (linear regression on HAR-style features with t prediction intervals) is a baseline in every

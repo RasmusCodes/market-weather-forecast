@@ -27,6 +27,12 @@ the posterior over $(w_0, w_1)$ contracting as points arrive.
 $k(x,x') = \phi(x)^\top S_0\phi(x')$. A GP with kernel $c(\sigma_0^2 + x x')$ reproduces the posterior
 mean, sd and evidence of this model to 1e-9 (`test_sequential_updates_equal_batch_and_gp_linear_kernel`).
 
+![Bayesian linear regression updated one observation at a time](../figures/blr_sequential.png)
+
+*Simulated data with known weights (red cross, $w_0 = -0.3$, $w_1 = 0.5$). Top: the posterior over the
+weights after 0, 1, 3 and 20 observations. Bottom: the 90% predictive band, which narrows towards the
+noise level as the parameter uncertainty shrinks.*
+
 ## Choosing the prior by the evidence (Bayesian ridge)
 
 With $S_0 = \lambda^{-1}I$ and noise precision $\alpha$, MacKay's evidence maximisation iterates

@@ -22,6 +22,14 @@ Raftery 2007; Jordan, Krüger & Lerch 2019), with $z = (y-\mu)/\sigma$:
 The reference CRPS integrates $F^2$ on $(-\infty,y]$ and $(1-F)^2$ on $[y,\infty)$ separately, avoiding
 the jump at $y$ (an early version integrated across it on a grid and was itself the inaccurate side).
 
+![CRPS as an area, and its propriety](../figures/scoring_crps.png)
+
+*A known case: forecast N(0, 1), outcome y = 0.8. The area under the squared gap between the forecast
+CDF and the outcome's step, integrated in two pieces split at y, is 0.4762, equal to the closed form.
+Right: when the truth is N(0, 1), the expected CRPS of a forecast N(μ, s²) is smallest at s = 1
+(propriety); a forecast with a biased mean (μ = 0.5) scores worse at every s, and its best s is a
+little above 1 (widening partly makes up for the bias). Dots: averages over 20,000 simulated outcomes.*
+
 **Log score** $-\log f(y)$: punishes confident misses without bound; reported for parametric
 distributions (kernel-smoothed for ensembles, and then not comparable).
 
@@ -37,6 +45,13 @@ distributions (kernel-smoothed for ensembles, and then not comparable).
   nominal rate ($\chi^2_1$); **Christoffersen**: misses must not cluster (first-order Markov
   alternative, $\chi^2_1$; conditional coverage combines both, $\chi^2_2$).
 * **Berkowitz**: $z = \Phi^{-1}(u)$ should be iid $\mathcal N(0,1)$; LR test against a Gaussian AR(1), $\chi^2_3$.
+
+![PIT histograms of a calibrated, a too-wide, a too-narrow and a biased forecast](../figures/scoring_pit.png)
+
+*20,000 outcomes from N(0, 1) scored by four forecasts. The calibrated forecast has a flat PIT
+histogram, 90% coverage and the lowest CRPS (0.561). Too wide: hump, 99% coverage. Too narrow:
+U-shape, 68% coverage. Biased: slope, 86% coverage. Coverage alone would rate the too-wide forecast
+"safe"; the CRPS (0.590) does not.*
 
 ## Comparing forecasters
 

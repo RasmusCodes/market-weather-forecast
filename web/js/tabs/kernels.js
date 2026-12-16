@@ -1,5 +1,5 @@
 // 03 Kernel lab: k(0, x) curves, a covariance heatmap and prior samples for k1, k2, k1 + k2 and k1 x k2.
-import { h, card, controls, field, selectEl, slider, segmented, button, note, grid, plotDiv, simpleTable, g4, sci, clear } from '../ui.js';
+import { h, card, controls, field, selectEl, slider, segmented, button, note, grid, plotDiv, simpleTable, g4, sci, clear, synthBadge } from '../ui.js';
 import { chart, baseLayout, seqScale, alpha } from '../plots.js';
 import { KERNELS, KERNEL_INFO, unitKernel, SHORT } from '../kernelui.js';
 import { Sum, Product, as2d } from '../gp.js';
@@ -137,6 +137,7 @@ export async function mount(el) {
     card(null,
       controls(field('Kernel k₁', sel1), field('Kernel k₂', sel2), resample),
       controls(...Object.values(sl['1']).map((s) => s.el), ...Object.values(sl['2']).map((s) => s.el)),
+      h('p', { class: 'mwf-note' }, synthBadge('no data · GP priors only')),
       note('r = |x − x′|. Stationary kernels have unit variance here (an amplitude would multiply in). Sums and products of valid kernels are valid kernels: the sum adds independent processes, the product modulates one by the other.')),
     grid('mwf-g2',
       card(['Covariance as a function of distance', 'k(0, x)'], kPlot, note('Linear kernel: k(0, x) = σ₀² is flat; it is non-stationary, so k(x, x′) depends on where you are, not only on x − x′.')),

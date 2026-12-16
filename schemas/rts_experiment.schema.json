@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/RasmusCodes/market-weather-forecast/schemas/rts_experiment.schema.json",
+  "title": "One entry of results/rts_experiments.json (read by the RTS quant terminal, sdk/rts_sdk.py conventions)",
+  "description": "rts.yaml sets experiments: sdk_only, so this list is the project's experiment list in the terminal. The terminal reads the first 60 entries and recognises only its metric vocabulary; other metric keys are kept for readers.",
+  "type": "object",
+  "required": ["name", "metrics", "oos", "costs", "result_kind", "period", "hypothesis", "verdict", "dataset", "logged"],
+  "properties": {
+    "name": {"type": "string", "description": "unique; states the comparison and its effect size"},
+    "metrics": {
+      "type": "object",
+      "properties": {
+        "p_value": {"type": "number", "minimum": 0, "maximum": 1, "description": "the decision p-value (Holm-adjusted where the registration says so)"},
+        "n_obs": {"type": "number"},
+        "auc": {"type": "number", "minimum": 0, "maximum": 1},
+        "hit_rate": {"type": "number", "minimum": 0, "maximum": 100, "description": "percent; for H3 the share of tasks meeting the criterion"},
+        "sharpe": {"type": "number"},
+        "max_drawdown": {"type": "number", "description": "percent (negative)"},
+        "turnover": {"type": "number", "description": "per year, in units of capital"}
+      },
+      "additionalProperties": {"type": "number"},
+      "minProperties": 2
+    },
+    "oos": {"const": true},
+    "costs": {"type": "string"},
+    "result_kind": {"enum": ["forecast_evaluation", "historical_backtest", "statistical_study", "live"]},
+    "period": {"type": "string"},
+    "hypothesis": {"type": "string", "description": "the pre-registered hypothesis (docs/PREREGISTRATION.md)"},
+    "verdict": {"type": "string"},
+    "dataset": {"type": "string"},
+    "logged": {"type": "string", "format": "date-time"}
+  }
+}

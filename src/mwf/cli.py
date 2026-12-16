@@ -1,4 +1,4 @@
-"""Command line: `mwf info | data | demo | serve`.
+"""Command line: `mwf info | data | demo | live | serve`.
 
 The research pipeline itself (walk-forward runs, scoring, pre-registered tests, exports) lives in
 `scripts/` of a repository checkout; see the README "Reproduce" section.
@@ -7,7 +7,14 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
+
+# Single-threaded BLAS before numpy loads, as in scripts/run_walkforward.py. Threaded BLAS changes the last bits of
+# sums from run to run, and the optimisers of GARCH and the GPs amplify that to ~0.1% of a quantile: the live ledger
+# could then not be recomputed hash for hash.
+for _v in ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ.setdefault(_v, "1")
 
 
 def _info(_args) -> None:
@@ -53,6 +60,18 @@ def _demo(args) -> None:
         print(t[["model", "n", "crps", "skill_vs_naive", "cov50", "cov90", "ks_p"]].round(4).to_string(index=False))
 
 
+def _live(args) -> None:
+    """Live ledger: refresh the open series, forecast the latest complete week, score matured rows (see mwf.live)."""
+    from .live import run, summary, load_ledger
+    rep = run(refresh=not args.no_refresh, export=not args.no_export)
+    print(json.dumps({k: rep[k] for k in ("created_at", "added", "scored", "rows", "matured")}, indent=1))
+    s = summary(load_ledger())
+    print(f"strictly live and matured: {s['matured_strictly_live']} of {s['matured']} matured rows")
+    for m, v in s["models"].items():
+        print(f"  {m:8s} n={v['n']:4d}  90% coverage {v['coverage90']:.2f}  CRPS skill vs naive "
+              f"{'n/a' if v['skill_vs_naive'] is None else format(v['skill_vs_naive'], '+.3f')}")
+
+
 def _serve(args) -> None:
     try:
         import uvicorn
@@ -72,6 +91,10 @@ def main(argv: list[str] | None = None) -> None:
     p = sub.add_parser("demo", help="synthetic walk-forward demo (no data needed)")
     p.add_argument("--days", type=int, default=3000)
     p.set_defaults(fn=_demo)
+    p = sub.add_parser("live", help="live ledger: refresh open data, forecast the latest week, score matured forecasts")
+    p.add_argument("--no-refresh", action="store_true", help="use the data already built")
+    p.add_argument("--no-export", action="store_true", help="do not write web/data/live.json")
+    p.set_defaults(fn=_live)
     p = sub.add_parser("serve", help="local HTTP API (FastAPI)")
     p.add_argument("--port", type=int, default=8852)
     p.set_defaults(fn=_serve)

@@ -22,7 +22,7 @@ def one(task_name: str, stage: str, model: str, label: str) -> str:
     import pandas as pd
 
     from mwf.forecasters import GARCH
-    from mwf.walkforward import RESULTS, build_task, run_task, stage_origins
+    from mwf.walkforward import RESULTS, build_task, run_task, stage_data_end, stage_origins
 
     series, kind, h = task_name.split("-")[0], task_name.split("-")[1], int(task_name.split("-")[2][1:])
     p = RESULTS / "runs" / stage / f"{task_name}.parquet"
@@ -33,7 +33,7 @@ def one(task_name: str, stage: str, model: str, label: str) -> str:
     arch.mkdir(parents=True, exist_ok=True)
     if not (arch / f"{task_name}.parquet").exists():          # never overwrite the original archive
         old[old["model"] == model].to_parquet(arch / f"{task_name}.parquet", index=False)
-    task = build_task(series, kind, h)
+    task = build_task(series, kind, h, data_end=stage_data_end(series, stage))
     models = {"garch": GARCH}[model]
     new, meta = run_task(task, [models()], stage_origins(task, stage), seed=SEED)
     out = pd.concat([old[old["model"] != model], new], ignore_index=True)

@@ -37,6 +37,17 @@ STAGES = {
     "hist": ("1936-01-01", "1999-12-31"),    # second holdout, equity tasks only (data from 1926)
 }
 HORIZONS = {"chg": (1, 5, 21), "rv": (5, 21, 63)}
+# The data vintage of the registered holdout (docs/PREREGISTRATION.md, section 1): the last date of each table when
+# the test stage was registered and run. The test stage stops there, so a later download (a fresh clone, or the
+# live ledger's refresh) cannot add holdout origins or realise targets the published run left unscored.
+REGISTERED_DATA_END = {"EQ": "2026-09-30", "UST2Y": "2026-11-20", "UST10Y": "2026-11-20", "BAA10Y": "2026-11-19",
+                       "BRENT": "2026-11-17", "HH": "2026-11-17", "SPX": "2025-08-29"}
+
+
+def stage_data_end(series: str, stage: str) -> str | None:
+    """Last data date a stage may use: the registered vintage for the test stage, everything otherwise (the
+    development stage ends in 2014 and the history stage in 1999, long before any vintage boundary)."""
+    return REGISTERED_DATA_END.get(series) if stage == "test" else None
 
 
 @dataclass
@@ -73,8 +84,8 @@ def make_task(ds, kind: str, h: int, use_iv: bool = False, level_scale: float = 
     return Task(ds.sid, kind, h, use_iv, ds.dates, ds.r, ds.z, X, names, y, ds.extra, level_scale, first_valid)
 
 
-def build_task(series: str, kind: str, h: int, use_iv: bool = False) -> Task:
-    ds = load_series(series)
+def build_task(series: str, kind: str, h: int, use_iv: bool = False, data_end: str | None = None) -> Task:
+    ds = load_series(series, end=data_end)
     scale = 100.0 if SERIES[series][2] == "bp" else 1.0
     return make_task(ds, kind, h, use_iv, scale)
 
@@ -98,7 +109,10 @@ def _expected_exp(pred) -> float:
 
 
 def run_task(task: Task, models: list[Forecaster], origins: np.ndarray, seed: int = 0, min_pairs: int = 60,
-             verbose: bool = False) -> tuple[pd.DataFrame, dict]:
+             verbose: bool = False, levels: tuple[float, ...] | None = None) -> tuple[pd.DataFrame, dict]:
+    """Walk-forward forecasts at `origins`. `levels`: quantile levels to store (default QUANTILE_LEVELS)."""
+    from .distributions import QUANTILE_LEVELS
+    levels = levels or QUANTILE_LEVELS
     rows: list[dict] = []
     errors: dict[str, int] = {}
     timing: dict[str, float] = {m.name: 0.0 for m in models}
@@ -131,7 +145,7 @@ def run_task(task: Task, models: list[Forecaster], origins: np.ndarray, seed: in
                 continue
             finally:
                 timing[m.name] += time.perf_counter() - t0
-            summ = pred.summary(yt if np.isfinite(yt) else None)
+            summ = pred.summary(yt if np.isfinite(yt) else None, levels=levels)
             row = {"task": task.name, "series": task.series, "kind": task.kind, "h": task.h, "model": m.name,
                    "family": m.family, "dist": pred.kind, "origin": task.dates[t], "target_end": target_end,
                    "n_train": int(idx.size)}

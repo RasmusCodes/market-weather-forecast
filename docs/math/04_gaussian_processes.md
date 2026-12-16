@@ -1,7 +1,7 @@
 # 4. Gaussian process regression
 
 Code: [`src/mwf/gp.py`](../../src/mwf/gp.py) · checked against scikit-learn in
-[`tests/test_gp.py`](../../tests/test_gp.py) · figures: `docs/figures/gp_*.png` · interactive: terminal tabs
+[`tests/test_gp.py`](../../tests/test_gp.py) · figures below · interactive: terminal tabs
 *Forecast explorer* and *GP mechanics*.
 
 ## Intuition
@@ -49,6 +49,12 @@ $\bar f(x_*) = \sum_i \alpha_i k(x_*, x_i)$ with $\alpha = (K+\sigma_n^2 I)^{-1}
 smoother whose weights are solved for, not chosen; (ii) a linear combination of the observed $y$ with
 weights $K_*(K+\sigma_n^2I)^{-1}$ (the "equivalent kernel").
 
+![Conditioning a GP on 0, 2, 6 and 30 observations](../figures/gp_conditioning.png)
+
+*Simulated data from a known function (dotted). With no data the band is the prior; each observation
+pulls the mean towards it and collapses the band nearby, while away from the data (right of x = 10 in
+the last panel) the mean falls back towards the prior mean of zero and the band widens again.*
+
 ## Computation (and why never to invert)
 
 Factor $K_y = K + \sigma_n^2 I = LL^\top$ (Cholesky, $n^3/3$ flops). Then
@@ -63,6 +69,12 @@ Factor $K_y = K + \sigma_n^2 I = LL^\top$ (Cholesky, $n^3/3$ flops). Then
 Forming $K_y^{-1}$ explicitly squares rounding errors and is slower. Kernel matrices of close inputs
 are nearly singular, so `stable_cholesky` adds the smallest diagonal jitter that makes the
 factorisation succeed (starting at $10^{-10}$ times the mean diagonal) and reports it.
+
+![The intermediate matrices of a GP fit](../figures/gp_mechanics.png)
+
+*The steps of the table above on 12 simulated points: the kernel matrix, its Cholesky factor, the
+weights α, and the posterior mean rebuilt as the sum of α_i k(x, x_i) (thin lines: the individual
+terms).*
 
 ## Temporal GPs and the AR(1) connection
 

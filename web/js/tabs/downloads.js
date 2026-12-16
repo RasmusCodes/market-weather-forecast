@@ -14,6 +14,7 @@ const APP_FILES = [
   ['stress.json', 'mwf.stress/1', 'weekly realised volatility since 1927, all onsets (volatility and drawdown rules), holdout event studies and early-warning AUCs'],
   ['sizing.json', 'mwf.sizing/1', 'H5 wealth and weight paths per sizing rule (history and test stages) and the rule tables'],
   ['panels.json', 'mwf.panels/1', 'per-period mean CRPS for the semiconductor and ROA panels, guidance beat rate'],
+  ['live.json', 'mwf.live/1', 'live ledger: rules, registered benchmarks, weekly level history and the latest fans per open series, every ledger row (forecast, outcome, PIT, quantile CRPS, 90% hit) and running scores per model; full rows in downloads/live_forecasts.csv (schemas/live_forecast_row.schema.json)'],
   ['gp_golden.json', 'mwf.gp_golden/1', 'Python GP reference outputs (kernels, K, LML and gradient, predictions, one optimised fit) for the browser parity test'],
 ];
 
@@ -29,7 +30,7 @@ export async function mount(el, ctx) {
     card(['Result tables', 'CSV and JSON'], dl,
       note('Columns follow the metrics in the Model comparison tab; one row per (stage, task, model) with an experiment_id. ', licBadge(), ' rows for BAA10Y, SPX and ROA contain scores and calibration statistics only.')),
     card(['Data files read by this terminal', 'JSON'], app,
-      note('JSON schemas: files that carry a top-level ', h('code', null, 'schema'), ' field name their format and version (mwf.web/1, mwf.stress/1, mwf.sizing/1, mwf.panels/1, mwf.gp_golden/1); the other files are plain containers whose fields are listed above. No separate JSON Schema documents are published; the field lists here are the contract this terminal relies on, and null marks a value that does not exist (e.g. QLIKE for change targets, a DM test of naive against itself).')),
+      note('Formats: files that carry a top-level ', h('code', null, 'schema'), ' field name their format and version (mwf.web/1, mwf.stress/1, mwf.sizing/1, mwf.panels/1, mwf.live/1, mwf.gp_golden/1); the other files are plain containers whose fields are listed above, and null marks a value that does not exist (e.g. QLIKE for change targets, a DM test of naive against itself). JSON Schema documents for the result rows, the live ledger, holdout_results.json and the quant-terminal entries are in the repository’s ', h('a', { href: `${REPO}/tree/main/schemas`, rel: 'noopener' }, 'schemas/'), ' folder.')),
     card(['Source', 'code, data recipes and documentation'], h('p', { class: 'mwf-prose' }, 'Everything, including the scripts that produce these files (', h('code', null, 'mwf.export'), ') and the parity test of this terminal’s GP engine, is in ', h('a', { href: REPO, rel: 'noopener' }, 'RasmusCodes/market-weather-forecast'), '. Licensed data (WRDS, Moody’s) are never part of the repository or of these files.')));
   return {};
 }

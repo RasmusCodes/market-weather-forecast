@@ -10,16 +10,17 @@ import numpy as np
 import pandas as pd
 
 from mwf.evaluate import load_runs
-from mwf.export import EXPORTS, WEB, _dump, export_metrics, export_open_forecasts, export_web, header, write_rts_files
+from mwf.export import (EXPORTS, WEB, _dump, export_metrics, export_open_forecasts, export_web, header,
+                        write_downloads_manifest, write_rts_files)
 from mwf.features import load_series, weekly_origins
 from mwf.panel_eval import conformal_panel, load_panel
 from mwf.research.sizing import run_sizing
 from mwf.research.stress import onsets, weekly_market_state
-from mwf.walkforward import RESULTS
+from mwf.walkforward import REGISTERED_DATA_END, RESULTS
 
 
 def stress_json(hyp: dict) -> dict:
-    ds = load_series("EQ")
+    ds = load_series("EQ", end=REGISTERED_DATA_END["EQ"])       # the registered vintage, like run_hypotheses.h4
     allo = ds.dates[weekly_origins(ds.dates, "1927-01-01")]
     st = weekly_market_state(allo)
     out = {**header("stress"), "vol_weekly": {"dates": [str(d)[:10] for d in st.index],
@@ -91,6 +92,7 @@ def main() -> None:
     _dump(dl / "holdout_results.json", hyp)          # cleaned (NaN -> null), strict JSON
     for p in dl.glob("*_test.csv"):        # per-forecast CSVs are built in the browser from forecasts/*.json
         p.unlink()
+    write_downloads_manifest()
     sizes = {p.relative_to(WEB).as_posix(): p.stat().st_size for p in WEB.rglob("*") if p.is_file()}
     print(f"open-data forecast exports: {len(tasks)} tasks; web files: {len(sizes)}, total {sum(sizes.values()) / 1e6:.1f} MB")
     for k in sorted(sizes, key=lambda k: -sizes[k])[:12]:

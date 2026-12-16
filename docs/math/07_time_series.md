@@ -42,6 +42,18 @@ $E[\sigma^2_{T+k}] = \omega + (\alpha+\beta)E[\sigma^2_{T+k-1}]$: geometric reve
 variance are not Gaussian under GARCH. FHS resamples the model's own standardised residuals through
 the recursion (1,000 paths per origin) — no normality assumption, fat tails and volatility feedback included.
 
+![GARCH(1,1)-t fitted to simulated data with known parameters](../figures/garch_fhs.png)
+
+*4,000 simulated days from a GARCH(1,1) with Student-t shocks (ω = 0.02, α = 0.08, β = 0.90, ν = 6,
+returns in %); the model is fitted on the 2,521 days up to a volatile forecast origin. Left: the filtered
+σ tracks the true σ closely, and α, β, ν are close to the truth. Middle: the persistence α + β is
+0.989 against a true 0.980, so the fitted forecast reverts with a half-life of 66 days instead of 34
+— small errors in persistence matter a lot at long horizons. Right: left-tail quantiles in standard
+deviations from 200,000 simulated paths. At p = 0.1% the true model gives −4.24 (1 day) and −4.05
+(21 days) against −3.09 for a normal; FHS gives −3.56 and −3.75. FHS is much closer than the normal,
+but at the 1-day horizon it cannot go beyond the worst residual in its sample (the flat steps), so it
+understates the most extreme tail.*
+
 ## EWMA (RiskMetrics)
 
 $\sigma^2_{t+1} = \lambda\sigma_t^2 + (1-\lambda)r_t^2$, $\lambda = 0.94$: an IGARCH(1,1) without intercept. As a

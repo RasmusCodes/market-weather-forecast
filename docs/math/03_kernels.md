@@ -44,6 +44,13 @@ continuous time); $\nu\to\infty$ gives the RBF. The general formula uses the mod
 $K_\nu$ (`scipy.special.kv`); near $d=0$ the product $t^\nu K_\nu(t)$ is evaluated as its limit
 $2^{\nu-1}\Gamma(\nu)$, and where $K_\nu$ overflows (large $\nu$, tiny $t$) the kernel is set to its limit 1.
 
+![Kernels and functions drawn from the GP prior](../figures/kernels_prior_samples.png)
+
+*Top: each kernel's covariance with the point x = 0. Bottom: three functions drawn from the GP prior
+with that kernel (a Cholesky factor of the kernel matrix times standard normal draws). Matérn ½ is
+rough, the RBF very smooth, the periodic kernel repeats, and the product of periodic and RBF repeats
+with a slowly changing shape.*
+
 ## Building new kernels
 
 Sums and (elementwise) products of valid kernels are valid:
