@@ -4,10 +4,10 @@
 rain". This lab asks the same of market forecasts: every model returns a full predictive distribution,
 and models are judged on how good and how honest their uncertainty is.
 
-* **From scratch, then checked:** linear and Bayesian regression, kernels (RBF, MatÃ©rn, rational
+* **From scratch, then checked:** linear and Bayesian regression, kernels (RBF, Matérn, rational
   quadratic, periodic, linear, sums and products), Gaussian-process regression with marginal-likelihood
   optimisation and a heteroscedastic variant, AR, GARCH, EWMA, split and adaptive conformal prediction,
-  proper scoring rules and forecast tests â€” NumPy/SciPy implementations verified against scikit-learn,
+  proper scoring rules and forecast tests — NumPy/SciPy implementations verified against scikit-learn,
   statsmodels, arch and MAPIE (151 tests, no data needed).
 * **Real data, walk-forward, pre-registered:** US equity returns and realized volatility (1926-2026),
   2- and 10-year Treasury yields, the Baa credit spread, Brent and Henry Hub, S&P 500 implied volatility
@@ -17,7 +17,7 @@ and models are judged on how good and how honest their uncertainty is.
   before the 2015-2026 and 1936-1999 holdouts were run.
 * **A research terminal in the browser** with a live GP explorer on real yields and prices, kernel and
   GP-mechanics visualisations, conformal and Breeden-Litzenberger demos, the live forecast ledger and
-  every result â€” [rasmuscodes.github.io/projects/market-weather/](https://rasmuscodes.github.io/projects/market-weather/),
+  every result — [rasmuscodes.github.io/projects/market-weather/](https://rasmuscodes.github.io/projects/market-weather/),
   or locally with `python -m http.server -d web`.
 * **Forecasts logged before the outcome exists:** `mwf live` adds weekly forecasts for yields, oil and gas
   to an append-only, hash-checked ledger and scores them as outcomes arrive.
@@ -37,13 +37,13 @@ Full write-up: [reports/RESULTS.md](reports/RESULTS.md).
 
 1. **GPs rarely beat simple models.** Against each task's registered best simple model, the GP won on 3
    of 25 holdout tasks, all variance forecasts (equity 5-day realized variance +8.8% CRPS); against the
-   corrected GARCH only the 5-day variance win survives. On every change/return task â€” rates, credit,
-   oil, gas, equities â€” GARCH's volatility dynamics beat the GP's flexible mean.
+   corrected GARCH only the 5-day variance win survives. On every change/return task — rates, credit,
+   oil, gas, equities — GARCH's volatility dynamics beat the GP's flexible mean.
 2. **GP posterior variance is not risk.** It is epistemic: it grows where inputs are unfamiliar, not when
    markets get noisy. Raw GP 90% intervals failed Kupiec's test on 13 of 23 tasks.
 3. **Conformal prediction fixes average coverage, not conditional coverage.** Adaptive conformal intervals
    around the GP were within 2.5 points of 90% on 21 of 23 tasks, but misses still clustered in volatile weeks.
-4. **Uncertainty rises before stress â€” mostly in volatility models.** GARCH and heteroscedastic-GP
+4. **Uncertainty rises before stress — mostly in volatility models.** GARCH and heteroscedastic-GP
    uncertainty rose in the 8 weeks before 42 stress onsets; the GP's epistemic part rose slightly; none
    added meaningful early warning beyond trailing realized volatility.
 5. **No sizing edge.** Volatility targeting cut drawdowns but not the Sharpe ratio; sizing on GP means hurt.
@@ -119,12 +119,15 @@ The full pipeline takes about 1.5 hours on 4 cores. `build_data.py` downloads th
 US Treasury, EIA, the semiconductor panel) when there is no local copy; licensed inputs (OptionMetrics, Cboe,
 Compustat via WRDS; Moody's via FRED) must be supplied locally, are never committed, and without them the
 tasks that need them are skipped ([docs/DATA.md](docs/DATA.md)). `--kernels default` reproduces the
-development run as published: it ran before the kernel selection, with MatÃ©rn-5/2 and MatÃ©rn-3/2 GPs
+development run as published: it ran before the kernel selection, with Matérn-5/2 and Matérn-3/2 GPs
 (the repository already contains the frozen choice, which every holdout run uses). A fresh run already uses the corrected
 GARCH; `scripts/rerun_model.py` is how the GARCH forecasts inside existing results were recomputed after the
 fix, and the pre-fix estimator is `src/mwf/timeseries.py` at commit 6852f40. The holdout ends at the
 data end dates of the registration (`REGISTERED_DATA_END` in `src/mwf/walkforward.py`), so a run with
-newer data reproduces the published holdout; newer observations only feed the live ledger. Research terminal:
+newer data reproduces the published holdout; newer observations only feed the live ledger.
+`scripts/weekly_live.py` keeps the ledger going every weekend. It runs `mwf live`, checks that no row on record
+changed, then commits and pushes, so the push time on GitHub shows that each forecast existed before its outcome.
+Treasury rows count as strictly live only when they are written between Friday's data and Monday. Research terminal:
 `python -m http.server -d web` and open the printed address. Local API: `pip install -e ".[api]"`, then `mwf serve`.
 
 ## Data and publication rule
@@ -152,4 +155,4 @@ uses daily squared returns, not intraday data. Option densities depend on tail e
 10-delta quotes. The holdout is a single historical path; results are statistical evidence, not a trading
 recommendation.
 
-MIT licence Â© 2026 RasmusCodes.
+MIT licence © 2026 RasmusCodes.
