@@ -72,6 +72,12 @@ has started and are flagged `strictly_live = false` and scored separately (see
 [API.md](API.md#live-ledger-row-resultsliveforecastscsv)). Equity (Kenneth French) data are monthly
 releases and are not forecast live.
 
+A failed download does not stop `mwf live`: that series keeps the table built before and is reported as
+stale, so nothing new is forecast from it until fresh data arrive (and after 14 days it is skipped); the
+weekend job names stale tables in its log, status file and commit message. Since 2026-12-19 eia.gov
+refuses script downloads of its spreadsheets (HTTP 403, [EXPERIMENT_LOG](EXPERIMENT_LOG.md) 22), so
+until the EIA source is settled a fresh clone cannot download the `commodities` table either.
+
 Licensed data are never downloaded by this project:
 
 * **Credit (Moody's via FRED):** save FRED's `DBAA.csv` and `DAAA.csv`

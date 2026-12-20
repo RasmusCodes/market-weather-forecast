@@ -273,14 +273,25 @@ FETCH_URLS: dict[str, list[tuple[str, str]]] = {
 USER_AGENT = "market-weather-forecast research client"
 
 
+class DownloadError(OSError):
+    """A public download failed: refused (HTTP error), unreachable or timed out. The message names the URL."""
+
+
 def _fetch(url: str, dest: Path) -> Path:
+    import http.client
+    import urllib.error
     import urllib.request
     dest.parent.mkdir(parents=True, exist_ok=True)
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        data = r.read()
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            data = r.read()
+    except urllib.error.HTTPError as e:
+        raise DownloadError(f"HTTP {e.code} ({e.reason}) for {url}") from e
+    except (urllib.error.URLError, TimeoutError, ConnectionError, http.client.HTTPException) as e:
+        raise DownloadError(f"{type(e).__name__} ({e}) for {url}") from e
     if not data:
-        raise OSError(f"empty response from {url}")
+        raise DownloadError(f"empty response from {url}")
     tmp = dest.with_suffix(dest.suffix + ".part")
     tmp.write_bytes(data)
     tmp.replace(dest)                      # atomic: a failed download never leaves a truncated file
@@ -327,11 +338,16 @@ BUILDERS: dict[str, Callable] = {
     "spx": build_spx, "semis": build_semis, "compustat": build_compustat,
 }
 REFRESHABLE = {"equity", "rates", "commodities", "semis"}
+TABLES = {"equity": "equity_market", "rates": "rates", "credit": "credit", "commodities": "commodities",
+          "spx": "spx_daily", "semis": "semis", "compustat": "compustat_roa"}     # builder -> processed table
 
 
-def build_all(only: list[str] | None = None, refresh: bool = False) -> dict:
+def build_all(only: list[str] | None = None, refresh: bool = False, keep_stale: bool = False) -> dict:
     """Build every table it can. Open data is downloaded when no local copy exists (refresh=True re-downloads);
-    tables that need licensed data are reported as skipped."""
+    tables that need licensed data are reported as skipped.
+
+    keep_stale=True (the live job): when a download fails and the table was built before, that table is kept and
+    reported as 'stale: ...' instead of stopping the build. Without it a failed download raises DownloadError."""
     status = {}
     rates = None
     order = ["equity", "rates", "credit", "commodities", "spx", "semis", "compustat"]
@@ -351,6 +367,12 @@ def build_all(only: list[str] | None = None, refresh: bool = False) -> dict:
             status[name] = f"ok ({n} rows)"
         except FileNotFoundError as e:
             status[name] = f"skipped: {e}"
+        except DownloadError as e:
+            old = load_manifest()["tables"].get(TABLES[name])
+            if not (keep_stale and old and (PROCESSED / f"{TABLES[name]}.parquet").exists()):
+                raise
+            status[name] = (f"stale: download failed, {e}; kept the table built {old.get('built_at')} "
+                            f"(data through {old.get('end')})")
     return status
 
 

@@ -107,7 +107,8 @@ the realised target `y`, its PIT value and CRPS.
 
 Rules: rows are only appended, never edited (`mwf live` refuses to run if a stored hash no longer
 matches or an id repeats); a task whose newest observation is more than 14 days old is skipped; a task
-whose outcome is already in the data is never logged.
+whose outcome is already in the data is never logged; a series whose download fails keeps the table built
+before (reported as stale), so it adds no rows until fresh data arrive.
 
 JSON Schema files: [`schemas/`](../schemas/) — `metrics_row`, `forecast_row`, `live_forecast_row`,
 `rts_experiment` and `holdout_results`; `tests/test_rts_export.py` checks that they parse and that their

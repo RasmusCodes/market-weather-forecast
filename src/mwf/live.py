@@ -12,6 +12,9 @@ Rules, fixed in code rather than chosen per run:
   late and the licensed series cannot be published, so they are not in the ledger.
 * Origin: the last trading day of the last complete week in the data, as in the walk-forward (weekly origins).
   A series whose newest observation is more than MAX_STALENESS_DAYS old is skipped.
+* Data: every run downloads the Treasury and EIA files again. A failed download does not stop the run: that
+  series keeps the table built before (its data status says 'stale: ...'), so nothing new is forecast from it
+  until fresh data arrive, and the staleness rule above skips it once its newest observation is too old.
 * Models: the frozen main suite (results/config.json kernels, the holdout's seed), the code of the holdout.
 * Record: mean, sd and the 99 percentiles q0.01..q0.99, written once and never edited. A row is identified by
   experiment_id = mwf:live:<task>:<model>:<origin>, so running twice in a week adds nothing, and carries a hash
@@ -236,13 +239,17 @@ def update(tasks=None, cfg: dict | None = None, created: pd.Timestamp | None = N
 
 
 def run(refresh: bool = True, export: bool = True, verbose: bool = True) -> dict:
-    """The weekly job: download the open series again, forecast, score, write the ledger and the terminal's file."""
+    """The weekly job: download the open series again, forecast, score, write the ledger and the terminal's file.
+    A failed download leaves that series on the table built before (see the module's rules)."""
     status = {}
     if refresh:
         from .data.build import build_all
-        status = build_all(["rates", "commodities"], refresh=True)
+        status = build_all(["rates", "commodities"], refresh=True, keep_stale=True)
         if verbose:
             print("data:", status, flush=True)
+            for name, s in status.items():
+                if s.startswith("stale:"):
+                    print(f"WARNING {name} not refreshed: {s}", flush=True)
     rep = update(verbose=verbose)
     rep["data"] = status
     if export:

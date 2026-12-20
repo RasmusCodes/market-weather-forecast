@@ -6,7 +6,8 @@ r"""Weekend run of the live forecast ledger (Windows task "mwf live weekly": Sat
 1. Checks the checkout: branch main, no uncommitted change to a tracked file, a GitHub noreply identity and nothing
    local that origin lacks (this job's own unpushed commits from an earlier run are pushed first); then it
    fast-forwards to origin/main.
-2. Runs `mwf live`: downloads the open series again, forecasts the latest complete week, scores matured rows.
+2. Runs `mwf live`: downloads the open series again, forecasts the latest complete week, scores matured rows. A
+   series whose download fails stays on its last table; the log, the status file and the commit message name it.
 3. Checks the result before committing: rows on record unchanged apart from empty score columns now filled, no
    duplicate ids, every hash verifies, the download copy equals the ledger, live.json and the downloads manifest are
    strict JSON and agree with it, and no other tracked file changed. If anything fails, the four live files go back
@@ -45,6 +46,8 @@ LOGS = ROOT / "logs"
 LEDGER = "results/live/forecasts.csv"
 WEB_LIVE = ["web/data/live.json", "web/data/downloads/live_forecasts.csv", "web/data/downloads/manifest.json"]
 LIVE_FILES = [LEDGER, *WEB_LIVE]
+MANIFEST = ROOT / "data" / "processed" / "manifest.json"
+LIVE_TABLES = ("rates", "commodities")                   # the tables `mwf live` downloads again
 SUBJECT = "Live ledger: run of "                         # every commit of this job starts so
 SITE = ROOT.parent / "website"
 PUBLISHER = SITE / "tools" / "publish_app.py"
@@ -170,6 +173,21 @@ def live_run() -> None:
     log(f"mwf live done in {time.time() - t0:.0f} s")
 
 
+def stale_tables(started: dt.datetime) -> dict[str, str]:
+    """Live tables this run did not rebuild: their download failed and `mwf live` kept the table built before."""
+    try:
+        tables = json.loads(MANIFEST.read_text(encoding="utf-8"))["tables"]
+    except (OSError, ValueError, KeyError):
+        return {t: "no data manifest" for t in LIVE_TABLES}
+    out = {}
+    for t in LIVE_TABLES:
+        e = tables.get(t, {})
+        built = dt.datetime.fromisoformat(e["built_at"]) if e.get("built_at") else None
+        if built is None or built < started.replace(microsecond=0):
+            out[t] = f"data through {e.get('end')}, table built {e.get('built_at')}"
+    return out
+
+
 def check_outputs(old: bytes | None) -> dict:
     """Is the new ledger the old one plus new rows and newly filled scores, and do the web files agree with it?"""
     import pandas as pd
@@ -218,7 +236,7 @@ def check_outputs(old: bytes | None) -> dict:
             "matured": int((n["y"] != "").sum())}
 
 
-def commit(info: dict, ny_date: str) -> str:
+def commit(info: dict, ny_date: str, stale: dict[str, str] | None = None) -> str:
     git("add", "--", *LIVE_FILES)
     staged = set(lines(git("diff", "--cached", "--name-only")))
     if not staged <= set(LIVE_FILES):
@@ -226,7 +244,8 @@ def commit(info: dict, ny_date: str) -> str:
     subject = f"{SUBJECT}{ny_date} ({info['added']} new forecasts, {info['scored']} scored)"
     body = (f"Written by scripts/weekly_live.py. New rows: {info['added']} ({info['added_strictly_live']} strictly live)"
             + (f", origin {', '.join(info['origins'])}" if info["origins"] else "")
-            + f".\nMatured rows: {info['matured']} of {info['rows']}.\n")
+            + f".\nMatured rows: {info['matured']} of {info['rows']}.\n"
+            + "".join(f"Not refreshed in this run (download failed): {t}, {s}.\n" for t, s in (stale or {}).items()))
     msg = LOGS / "weekly_live_commit.txt"
     msg.write_text(f"{subject}\n\n{body}", encoding="utf-8")
     git("commit", "--quiet", "-F", str(msg))
@@ -330,8 +349,13 @@ def main() -> int:
                     restore(keep_as=f"failed_{dt.datetime.now():%Y%m%d_%H%M%S}")
                     raise
                 status.update(info)
+                stale = stale_tables(started)
+                if stale:
+                    status["stale"] = stale
+                    for t, s in stale.items():
+                        log(f"WARNING {t} not refreshed (its download failed): {s}")
                 if info["changed"]:
-                    status["commit"] = commit(info, ny_date)
+                    status["commit"] = commit(info, ny_date, stale)
                     push()
                     status["pushed"] = True
                     log("pushed to origin")
@@ -340,7 +364,8 @@ def main() -> int:
                     log("the ledger did not change: nothing to commit")
             if not a.no_site:
                 status["site_commits"] = publish_site(a.dry_run)
-            status["result"] = "dry run passed" if a.dry_run else "ok"
+            status["result"] = "dry run passed" if a.dry_run else (
+                "ok" + (f" (stale: {', '.join(status['stale'])})" if status.get("stale") else ""))
         finally:
             lock.unlink(missing_ok=True)
     except Stop as e:

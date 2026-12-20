@@ -127,6 +127,7 @@ data end dates of the registration (`REGISTERED_DATA_END` in `src/mwf/walkforwar
 newer data reproduces the published holdout; newer observations only feed the live ledger.
 `scripts/weekly_live.py` keeps the ledger going every weekend. It runs `mwf live`, checks that no row on record
 changed, then commits and pushes, so the push time on GitHub shows that each forecast existed before its outcome.
+A series whose download fails stays on its last table, and the run's log, status file and commit message say so.
 Treasury rows count as strictly live only when they are written between Friday's data and Monday. Research terminal:
 `python -m http.server -d web` and open the printed address. Local API: `pip install -e ".[api]"`, then `mwf serve`.
 

@@ -117,6 +117,44 @@ def test_stale_data_is_skipped(synthetic_world):
     assert rows.empty and "days old" in info["skipped"]
 
 
+def test_the_live_run_goes_on_when_a_download_fails(monkeypatch):
+    """eia.gov refused the EIA download on 2026-12-19/20 and the whole run stopped, so the strictly live Treasury
+    forecasts of that weekend were not written. The run must keep a failed series on its last table instead."""
+    import mwf.data.build as B
+
+    seen = {}
+
+    def fake_build_all(only=None, refresh=False, keep_stale=False):
+        seen.update(only=only, refresh=refresh, keep_stale=keep_stale)
+        return {"rates": "ok (9248 rows)", "commodities": "stale: download failed, HTTP 403 (Forbidden) for ..."}
+
+    monkeypatch.setattr(B, "build_all", fake_build_all)
+    monkeypatch.setattr(L, "update", lambda verbose=True: {"added": 0})
+    rep = L.run(refresh=True, export=False, verbose=False)
+    assert seen == {"only": ["rates", "commodities"], "refresh": True, "keep_stale": True}
+    assert rep["data"]["commodities"].startswith("stale:")
+
+
+def test_the_weekly_job_names_the_tables_its_run_did_not_rebuild(tmp_path, monkeypatch):
+    import datetime as dt
+    import importlib.util
+    import json
+    from pathlib import Path
+
+    spec = importlib.util.spec_from_file_location(
+        "weekly_live", Path(__file__).resolve().parents[1] / "scripts" / "weekly_live.py")
+    W = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(W)
+    man = tmp_path / "manifest.json"
+    man.write_text(json.dumps({"tables": {"rates": {"built_at": "2026-12-20T21:00:05+00:00", "end": "2026-12-18"},
+                                          "commodities": {"built_at": "2026-12-17T10:56:01+00:00", "end": "2026-12-15"}}}))
+    monkeypatch.setattr(W, "MANIFEST", man)
+    stale = W.stale_tables(dt.datetime(2026, 12, 20, 21, 0, 0, 500000, tzinfo=dt.timezone.utc))
+    assert stale == {"commodities": "data through 2026-12-15, table built 2026-12-17T10:56:01+00:00"}
+    monkeypatch.setattr(W, "MANIFEST", tmp_path / "missing.json")
+    assert set(W.stale_tables(dt.datetime(2026, 12, 20, tzinfo=dt.timezone.utc))) == {"rates", "commodities"}
+
+
 def test_the_cli_pins_blas_to_one_thread():
     """Threaded BLAS moved GARCH and GP forecasts by up to 0.1% of a quantile between runs; `mwf` must load numpy
     single-threaded (as the walk-forward scripts do) so that ledger rows can be recomputed exactly."""

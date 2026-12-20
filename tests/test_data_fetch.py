@@ -56,6 +56,45 @@ def test_refresh_bypasses_local_copies(tmp_path, monkeypatch, fake_net):
     assert len(fetched) == 2 and path == B.RAW / "eia"
 
 
+def test_a_refused_download_names_its_url_and_writes_nothing(tmp_path, monkeypatch):
+    """eia.gov answered HTTP 403 on 2026-12-19/20; the error must say which file, and no partial file may stay."""
+    import io
+    import urllib.error
+    import urllib.request
+
+    def refuse(req, timeout):
+        raise urllib.error.HTTPError(req.full_url, 403, "Forbidden", {}, io.BytesIO(b"Access Denied"))
+
+    monkeypatch.setattr(urllib.request, "urlopen", refuse)
+    dest = tmp_path / "eia" / "RBRTEd.xls"
+    with pytest.raises(B.DownloadError, match=r"HTTP 403 .*RBRTEd\.xls"):
+        B._fetch("https://www.eia.gov/dnav/pet/hist_xls/RBRTEd.xls", dest)
+    assert not dest.exists() and not dest.with_suffix(".xls.part").exists()
+
+
+def test_a_failed_download_keeps_the_built_table_only_when_asked(tmp_path, monkeypatch):
+    import json
+
+    import pandas as pd
+
+    monkeypatch.setattr(B, "PROCESSED", tmp_path)
+    monkeypatch.setattr(B, "MANIFEST", tmp_path / "manifest.json")
+
+    def refused(refresh=False):
+        raise B.DownloadError("HTTP 403 (Forbidden) for https://www.eia.gov/dnav/pet/hist_xls/RBRTEd.xls")
+
+    monkeypatch.setitem(B.BUILDERS, "commodities", refused)
+    with pytest.raises(B.DownloadError):                       # nothing built before: nothing to fall back on
+        B.build_all(["commodities"], refresh=True, keep_stale=True)
+    pd.DataFrame({"date": pd.to_datetime(["2026-12-15"]), "brent": [83.33]}).to_parquet(tmp_path / "commodities.parquet")
+    (tmp_path / "manifest.json").write_text(json.dumps(
+        {"tables": {"commodities": {"built_at": "2026-12-17T10:56:01+00:00", "end": "2026-12-15"}}}))
+    with pytest.raises(B.DownloadError):                       # the research build still stops
+        B.build_all(["commodities"], refresh=True)
+    status = B.build_all(["commodities"], refresh=True, keep_stale=True)["commodities"]
+    assert status.startswith("stale:") and "HTTP 403" in status and "data through 2026-12-15" in status
+
+
 def test_local_copies_win_and_licensed_data_is_never_downloaded(tmp_path, monkeypatch):
     monkeypatch.setattr(B, "find_local", lambda ds: tmp_path)
     monkeypatch.setattr(B, "_fetch", lambda url, dest: pytest.fail("must not download"))
