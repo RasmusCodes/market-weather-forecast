@@ -1,8 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/RasmusCodes/market-weather-forecast/schemas/rts_experiment.schema.json",
-  "title": "One entry of results/rts_experiments.json (read by the RTS quant terminal, sdk/rts_sdk.py conventions)",
-  "description": "rts.yaml sets experiments: sdk_only, so this list is the project's experiment list in the terminal. The terminal reads the first 60 entries and recognises only its metric vocabulary; other metric keys are kept for readers.",
+  "$id": "https://github.com/RasmusCodes/market-weather-forecast/schemas/terminal_experiment.schema.json",
+  "title": "One entry of results/terminal_experiments.json (read by the quant terminal, sdk/terminal_sdk.py conventions)",
+  "description": "quant-terminal.yaml sets experiments: sdk_only, so this list is the project's experiment list in the terminal. The terminal reads the first 60 entries and recognises only its metric vocabulary; other metric keys are kept for readers.",
   "type": "object",
   "required": ["name", "metrics", "oos", "costs", "result_kind", "period", "hypothesis", "verdict", "dataset", "logged"],
   "properties": {

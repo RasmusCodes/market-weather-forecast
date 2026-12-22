@@ -102,3 +102,33 @@ def test_local_copies_win_and_licensed_data_is_never_downloaded(tmp_path, monkey
     assert set(B.FETCH_URLS) == {"ff_daily", "eia_spot", "semis_panel"}
     for ds in ("moodys", "om_spx", "cboe_vix", "compustat_sp"):
         assert B.SOURCES[ds].licence == "vendor" and ds not in B.FETCH_URLS
+
+
+def test_a_failed_download_does_not_stop_the_other_tables(tmp_path, monkeypatch):
+    """A fresh clone since eia.gov's 2026-12-19 refusal: the semiconductor panel is still built, credit is not
+    built from an older rates table, and the build ends with an error that names the failed tables."""
+    import pandas as pd
+
+    monkeypatch.setattr(B, "PROCESSED", tmp_path)
+    monkeypatch.setattr(B, "MANIFEST", tmp_path / "manifest.json")
+    pd.DataFrame({"date": pd.to_datetime(["2026-11-20"]), "UST10Y": [4.1]}).to_parquet(tmp_path / "rates.parquet")
+    built = []
+
+    def refused(url):
+        def builder(refresh=False):
+            raise B.DownloadError(f"HTTP 403 (Forbidden) for {url}")
+        return builder
+
+    def semis(refresh=False):
+        built.append("semis")
+        return pd.DataFrame({"x": [1, 2]})
+
+    monkeypatch.setitem(B.BUILDERS, "rates", refused("https://home.treasury.gov/x.csv"))
+    monkeypatch.setitem(B.BUILDERS, "commodities", refused("https://www.eia.gov/dnav/pet/hist_xls/RBRTEd.xls"))
+    monkeypatch.setitem(B.BUILDERS, "semis", semis)
+    with pytest.raises(B.DownloadError, match=r"rates, commodities: .*RBRTEd\.xls") as err:
+        B.build_all(["rates", "credit", "commodities", "semis"])
+    st = err.value.status
+    assert built == ["semis"] and st["semis"] == "ok (2 rows)"
+    assert st["rates"].startswith("failed: HTTP 403") and st["commodities"].startswith("failed: HTTP 403")
+    assert st["credit"] == "skipped: the rates download failed"

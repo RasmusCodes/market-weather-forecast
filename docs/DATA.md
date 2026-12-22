@@ -77,6 +77,8 @@ stale, so nothing new is forecast from it until fresh data arrive (and after 14 
 weekend job names stale tables in its log, status file and commit message. Since 2026-12-19 eia.gov
 refuses script downloads of its spreadsheets (HTTP 403, [EXPERIMENT_LOG](EXPERIMENT_LOG.md) 22), so
 until the EIA source is settled a fresh clone cannot download the `commodities` table either.
+`build_data.py` still builds every other table, then exits with an error naming the failed download (a
+failed rates download also skips `credit` rather than building it from an older rates table).
 
 Licensed data are never downloaded by this project:
 

@@ -8,7 +8,7 @@ and models are judged on how good and how honest their uncertainty is.
   quadratic, periodic, linear, sums and products), Gaussian-process regression with marginal-likelihood
   optimisation and a heteroscedastic variant, AR, GARCH, EWMA, split and adaptive conformal prediction,
   proper scoring rules and forecast tests — NumPy/SciPy implementations verified against scikit-learn,
-  statsmodels, arch and MAPIE (151 tests, no data needed).
+  statsmodels, arch and MAPIE (156 tests, no data needed).
 * **Real data, walk-forward, pre-registered:** US equity returns and realized volatility (1926-2026),
   2- and 10-year Treasury yields, the Baa credit spread, Brent and Henry Hub, S&P 500 implied volatility
   and option-implied (risk-neutral) distributions, semiconductor revenue growth vs company guidance,
@@ -64,12 +64,12 @@ src/mwf/            from-scratch engine and research code
   live.py                                            live forecast ledger (`mwf live`)
   export.py api.py cli.py                            exports, optional HTTP API, `mwf` command
 scripts/            pipeline steps (below)
-tests/              151 tests: library comparisons, synthetic known answers, look-ahead checks
+tests/              156 tests: library comparisons, synthetic known answers, look-ahead checks
 docs/math/          nine chapters of derivations with figures   docs/PREREGISTRATION.md  docs/DATA.md
 docs/API.md         interfaces and output schemas               docs/EXPERIMENT_LOG.md   bugs and deviations
 reports/RESULTS.md  findings                                     results/  metrics, hypotheses, exports (derived only)
 web/                research terminal (vanilla ES modules + vendored Plotly 4.1.1, no build step)
-schemas/            JSON Schemas of the exported rows          rts.yaml  manifest for the Rasmus Quant platform
+schemas/            JSON Schemas of the exported rows          quant-terminal.yaml  terminal manifest
 ```
 
 ## Learn the mathematics
@@ -118,7 +118,10 @@ python -m pytest
 The full pipeline takes about 1.5 hours on 4 cores. `build_data.py` downloads the open data (Fama/French,
 US Treasury, EIA, the semiconductor panel) when there is no local copy; licensed inputs (OptionMetrics, Cboe,
 Compustat via WRDS; Moody's via FRED) must be supplied locally, are never committed, and without them the
-tasks that need them are skipped ([docs/DATA.md](docs/DATA.md)). `--kernels default` reproduces the
+tasks that need them are skipped ([docs/DATA.md](docs/DATA.md)). Since 2026-12-19 eia.gov has refused
+downloads from scripts (HTTP 403), so until the EIA source is settled a fresh clone gets no Brent or Henry Hub
+prices: `build_data.py` builds every other table, then exits with an error naming the failed download.
+`--kernels default` reproduces the
 development run as published: it ran before the kernel selection, with Matérn-5/2 and Matérn-3/2 GPs
 (the repository already contains the frozen choice, which every holdout run uses). A fresh run already uses the corrected
 GARCH; `scripts/rerun_model.py` is how the GARCH forecasts inside existing results were recomputed after the
@@ -142,7 +145,7 @@ table carries provenance (source, licence, input hashes, build time). See [docs/
 `results/metrics/<stage>_main.csv` and `_panels.csv`, `results/hypotheses/holdout_results.json`,
 `results/exports/*.csv|json` (experiment ids `mwf:<stage>:<task>:<model>`, timestamps, model version,
 git commit, data provenance), the live ledger `results/live/forecasts.csv` (ids `mwf:live:<task>:<model>:<origin>`),
-`rts.yaml` and `results/rts_experiments.json` for the
+`quant-terminal.yaml` and `results/terminal_experiments.json` for the
 [quant terminal](https://github.com/RasmusCodes/quant-terminal) (53 experiments, each with its result kind),
 and an optional FastAPI service (`mwf serve`: metrics, hypotheses, GP fits on posted data). Column
 definitions: [docs/API.md](docs/API.md); JSON Schemas for the metrics, forecast, live-ledger, experiment and

@@ -34,7 +34,7 @@ mean, sd_y = gp.predict(X_new, return_std=True, include_noise=True)
 | `python scripts/select_config.py` | kernel choice on the development stage -> `results/config.json` |
 | `python scripts/evaluate_stage.py --stage ...` | scores -> `results/metrics/<stage>_main.csv`, `_panels.csv` |
 | `python scripts/run_hypotheses.py` | pre-registered tests -> `results/hypotheses/` |
-| `python scripts/export_all.py` | exports, quant-platform files, terminal data |
+| `python scripts/export_all.py` | exports, terminal manifest files, terminal data |
 
 ## HTTP API (`mwf serve`, FastAPI, OpenAPI docs at `/docs`)
 
@@ -47,12 +47,12 @@ mean, sd_y = gp.predict(X_new, return_std=True, include_noise=True)
 | POST | `/api/gp/fit` | `{x[], y[], x_new[], kernel, length_scale, noise_variance, optimize}` | `{mean[], std_f[], std_y[], model}` |
 | POST | `/api/conformal/interval` | `{residuals[], yhat, alpha, scale?}` | `{lower, upper, quantile, n_calibration}` |
 
-## Files for the Rasmus Quant platform
+## Files for the quant terminal
 
 | File | Schema |
 |---|---|
-| `rts.yaml` | terminal manifest: name, category, summary, data_sources, outputs; `experiments: sdk_only` makes `results/rts_experiments.json` the experiment list |
-| `results/rts_experiments.json` | list of `{name, metrics{...}, oos, costs, result_kind, period, hypothesis, verdict, dataset, logged}` ([schema](../schemas/rts_experiment.schema.json)) |
+| `quant-terminal.yaml` | terminal manifest: name, category, summary, data_sources, outputs; `experiments: sdk_only` makes `results/terminal_experiments.json` the experiment list |
+| `results/terminal_experiments.json` | list of `{name, metrics{...}, oos, costs, result_kind, period, hypothesis, verdict, dataset, logged}` ([schema](../schemas/terminal_experiment.schema.json)) |
 | `results/exports/<stage>_main.csv|json` | metrics with `experiment_id`; JSON adds a header (below) and `data_provenance` |
 | `results/hypotheses/holdout_results.json` | every pre-registered test (H1, H3, H4, H5, O, P) with effect sizes and p-values ([schema](../schemas/holdout_results.schema.json)) |
 | `results/exports/forecasts/<task>_test.csv` | (local, open-data tasks) row-level forecasts |
@@ -111,5 +111,5 @@ whose outcome is already in the data is never logged; a series whose download fa
 before (reported as stale), so it adds no rows until fresh data arrive.
 
 JSON Schema files: [`schemas/`](../schemas/) — `metrics_row`, `forecast_row`, `live_forecast_row`,
-`rts_experiment` and `holdout_results`; `tests/test_rts_export.py` checks that they parse and that their
+`terminal_experiment` and `holdout_results`; `tests/test_terminal_export.py` checks that they parse and that their
 required fields are the ones the code writes.

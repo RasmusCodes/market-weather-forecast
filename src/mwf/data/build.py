@@ -347,8 +347,10 @@ def build_all(only: list[str] | None = None, refresh: bool = False, keep_stale: 
     tables that need licensed data are reported as skipped.
 
     keep_stale=True (the live job): when a download fails and the table was built before, that table is kept and
-    reported as 'stale: ...' instead of stopping the build. Without it a failed download raises DownloadError."""
-    status = {}
+    reported as 'stale: ...' instead of stopping the build. Without it a failed download is reported as
+    'failed: ...', the other tables are still built, and a DownloadError naming the failed tables is raised at the
+    end (its `status` attribute holds every table's status), so the build still fails visibly."""
+    status, failed = {}, []
     rates = None
     order = ["equity", "rates", "credit", "commodities", "spx", "semis", "compustat"]
     for name in order:
@@ -356,6 +358,9 @@ def build_all(only: list[str] | None = None, refresh: bool = False, keep_stale: 
             continue
         try:
             if name == "credit":
+                if "rates" in failed:           # not from an older rates table nobody asked for
+                    status[name] = "skipped: the rates download failed"
+                    continue
                 if rates is None:
                     rates = pd.read_parquet(PROCESSED / "rates.parquet")
                 out = build_credit(rates)
@@ -369,10 +374,17 @@ def build_all(only: list[str] | None = None, refresh: bool = False, keep_stale: 
             status[name] = f"skipped: {e}"
         except DownloadError as e:
             old = load_manifest()["tables"].get(TABLES[name])
-            if not (keep_stale and old and (PROCESSED / f"{TABLES[name]}.parquet").exists()):
-                raise
-            status[name] = (f"stale: download failed, {e}; kept the table built {old.get('built_at')} "
-                            f"(data through {old.get('end')})")
+            if keep_stale and old and (PROCESSED / f"{TABLES[name]}.parquet").exists():
+                status[name] = (f"stale: download failed, {e}; kept the table built {old.get('built_at')} "
+                                f"(data through {old.get('end')})")
+            else:                       # one refused source (eia.gov since 2026-12-19) must not stop the others
+                status[name] = f"failed: {e}"
+                failed.append(name)
+    if failed:
+        err = DownloadError(f"download failed for {', '.join(failed)}: "
+                            + "; ".join(status[n].removeprefix("failed: ") for n in failed))
+        err.status = status
+        raise err
     return status
 
 

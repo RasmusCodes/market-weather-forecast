@@ -1,4 +1,4 @@
-# RTS quant terminal manifest (optional). See quant-terminal/sdk/rts_sdk.py.
+# Quant terminal manifest (optional). See quant-terminal/sdk/terminal_sdk.py.
 name: "Market Weather Forecast"
 category: "research_tools"
 summary: "Probabilistic forecasting lab: GPs, Bayesian regression, GARCH and conformal prediction judged on calibrated uncertainty with pre-registered holdouts on rates, credit, commodities, equities, revenue and earnings."

@@ -1,4 +1,4 @@
-"""Write every export: results/exports (CSV/JSON with provenance), rts.yaml + results/rts_experiments.json,
+"""Write every export: results/exports (CSV/JSON with provenance), quant-terminal.yaml + results/terminal_experiments.json,
 and the research terminal's data (web/data). Run after evaluate_stage.py and run_hypotheses.py.
 """
 from __future__ import annotations
@@ -11,7 +11,7 @@ import pandas as pd
 
 from mwf.evaluate import load_runs
 from mwf.export import (EXPORTS, WEB, _dump, export_metrics, export_open_forecasts, export_web, header,
-                        write_downloads_manifest, write_rts_files)
+                        write_downloads_manifest, write_terminal_files)
 from mwf.features import load_series, weekly_origins
 from mwf.panel_eval import conformal_panel, load_panel
 from mwf.research.sizing import run_sizing
@@ -80,7 +80,7 @@ def main() -> None:
     hyp = json.loads((RESULTS / "hypotheses" / "holdout_results.json").read_text(encoding="utf-8"))
     export_metrics()
     tasks = export_open_forecasts("test")
-    write_rts_files(hyp)
+    write_terminal_files(hyp)
     written = export_web(hyp)
     _dump(WEB / "stress.json", stress_json(hyp))
     _dump(WEB / "sizing.json", sizing_json())

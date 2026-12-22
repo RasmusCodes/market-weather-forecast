@@ -32,8 +32,12 @@ def _info(_args) -> None:
 
 
 def _data(args) -> None:
-    from .data.build import build_all
-    print(json.dumps(build_all(args.only, refresh=args.refresh), indent=1))
+    from .data.build import DownloadError, build_all
+    try:
+        print(json.dumps(build_all(args.only, refresh=args.refresh), indent=1))
+    except DownloadError as e:                  # the other tables were built; say what failed and exit non-zero
+        print(json.dumps(getattr(e, "status", {}), indent=1))
+        sys.exit(f"download failed: {e}")
 
 
 def _demo(args) -> None:

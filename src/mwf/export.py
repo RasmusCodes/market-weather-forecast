@@ -1,4 +1,4 @@
-"""Standardised exports (results/exports/), the quant-platform manifest files and the terminal's data (web/data/).
+"""Standardised exports (results/exports/), the terminal manifest files and the terminal's data (web/data/).
 
 Publication rule (docs/DATA.md): row-level series only from open sources (US Treasury, EIA,
 SEC filings) and derived aggregates of the academic Fama/French file; licensed series (Moody's,
@@ -310,9 +310,9 @@ def write_downloads_manifest() -> dict:
     return man
 
 
-RTS_OUTPUTS = ["results/exports/test_main.csv", "results/hypotheses/holdout_results.json", "web/data/metrics.json",
+TERMINAL_OUTPUTS = ["results/exports/test_main.csv", "results/hypotheses/holdout_results.json", "web/data/metrics.json",
                "results/live/forecasts.csv", "web/data/live.json"]
-RTS_MAX_ENTRIES = 60          # the terminal reads the first 60 entries of a results file
+TERMINAL_MAX_ENTRIES = 60          # the terminal reads the first 60 entries of a results file
 
 
 def _metric_dict(**kv) -> dict:
@@ -325,7 +325,7 @@ def _metric_dict(**kv) -> dict:
     return out
 
 
-def rts_experiments(hyp: dict) -> list[dict]:
+def terminal_experiments(hyp: dict) -> list[dict]:
     """Every pre-registered result as one entry in the quant terminal's vocabulary (docs/SDK.md there):
     metric names from its list (p_value, n_obs, auc, sharpe, max_drawdown in percent, turnover, hit_rate in
     percent); other keys are kept for readers and ignored by the terminal. Result kinds: forecast_evaluation
@@ -422,20 +422,20 @@ def rts_experiments(hyp: dict) -> list[dict]:
     logged = dt.datetime.now().isoformat(timespec="seconds")
     for e in exps:
         e["logged"] = logged
-    if len(exps) > RTS_MAX_ENTRIES:
-        raise ValueError(f"{len(exps)} experiments: the terminal reads only the first {RTS_MAX_ENTRIES}")
+    if len(exps) > TERMINAL_MAX_ENTRIES:
+        raise ValueError(f"{len(exps)} experiments: the terminal reads only the first {TERMINAL_MAX_ENTRIES}")
     return exps
 
 
-def write_rts_files(hyp: dict) -> None:
-    """Manifest and experiment list for the RTS quant terminal (sdk/rts_sdk.py conventions). `experiments: sdk_only`
+def write_terminal_files(hyp: dict) -> None:
+    """Manifest and experiment list for the quant terminal (sdk/terminal_sdk.py conventions). `experiments: sdk_only`
     makes this log the project's experiment list, so results are never inferred (and mislabelled) from the prose."""
-    lines = ["# RTS quant terminal manifest (optional). See quant-terminal/sdk/rts_sdk.py.",
+    lines = ["# Quant terminal manifest (optional). See quant-terminal/sdk/terminal_sdk.py.",
              'name: "Market Weather Forecast"', 'category: "research_tools"',
              'summary: "Probabilistic forecasting lab: GPs, Bayesian regression, GARCH and conformal prediction judged on '
              'calibrated uncertainty with pre-registered holdouts on rates, credit, commodities, equities, revenue and earnings."',
              'experiments: "sdk_only"',
              'data_sources: ["US Treasury", "EIA", "Fama/French", "Moody\'s via FRED", "OptionMetrics", "Cboe", "Compustat", "SEC EDGAR"]',
-             "outputs: [" + ", ".join(json.dumps(o) for o in RTS_OUTPUTS) + "]"]
-    (REPO / "rts.yaml").write_text("\n".join(lines) + "\n", encoding="utf-8")
-    _dump(RESULTS / "rts_experiments.json", rts_experiments(hyp))
+             "outputs: [" + ", ".join(json.dumps(o) for o in TERMINAL_OUTPUTS) + "]"]
+    (REPO / "quant-terminal.yaml").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    _dump(RESULTS / "terminal_experiments.json", terminal_experiments(hyp))
