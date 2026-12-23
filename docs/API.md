@@ -98,8 +98,8 @@ the realised target `y`, its PIT value and CRPS.
 |---|---|
 | `experiment_id`, `task`, `series`, `kind`, `h`, `model`, `family`, `dist`, `origin` | `mwf:live:<task>:<model>:<origin>`; the origin is the last complete weekly close in the data |
 | `units`, `data_through`, `created_at`, `n_train` | target units, last observation in the data, UTC time the forecast was made, training rows |
-| `strictly_live` | true only if made before the first day of the target window (New York business days) |
-| `window_start_est`, `target_end_est` | first and last business day of the target window (US federal holidays) |
+| `strictly_live` | true only if made before the first day of the target window (New York dates, live calendar) |
+| `window_start_est`, `target_end_est` | first and last business day of the target window (live calendar: US federal holidays plus Good Friday) |
 | `model_version`, `git_commit`, `gp_kernel`, `gp_time_kernel`, `data_sha256` | code version (`+dirty` if `src/` had uncommitted changes), the frozen kernels, hash of the input table |
 | `mean`, `std`, `q0.010` ... `q0.990` | predictive mean, sd and the 1st to 99th percentiles |
 | `forecast_hash` | first 16 hex digits of SHA-256 over the id, creation time, mean, sd and percentiles |

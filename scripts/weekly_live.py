@@ -20,7 +20,7 @@ r"""Weekend run of the live forecast ledger (Windows task "mwf live weekly": Sat
 
 The ledger holds one row per task, model and origin, so a second run in a week adds nothing. The Sunday run retries a
 Saturday that had no new data or no network. Weekend runs matter: Treasury rows are strictly live only when they are
-written between Friday's data and Monday.
+written between the week's last data (Friday's, or Thursday's on Good Friday) and the next business day.
 Logs: logs/weekly_live_<date>.log. Last result: logs/weekly_live_status.json.
 Exit codes: 0 done or nothing new; 1 `mwf live` failed; 2 a check refused before anything was pushed;
 3 a push failed, or the site update was refused or failed.

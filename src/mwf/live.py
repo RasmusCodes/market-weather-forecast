@@ -11,7 +11,8 @@ Rules, fixed in code rather than chosen per run:
   Henry Hub spot prices (EIA, published weekly with a lag). Fama/French equity returns arrive a month or more
   late and the licensed series cannot be published, so they are not in the ledger.
 * Origin: the last trading day of the last complete week in the data, as in the walk-forward (weekly origins).
-  A series whose newest observation is more than MAX_STALENESS_DAYS old is skipped.
+  A week is complete when the live calendar (LiveCalendar: US federal holidays plus Good Friday) has no more
+  trading days in it. A series whose newest observation is more than MAX_STALENESS_DAYS old is skipped.
 * Data: every run downloads the Treasury and EIA files again. A failed download does not stop the run: that
   series keeps the table built before (its data status says 'stale: ...'), so nothing new is forecast from it
   until fresh data arrive, and the staleness rule above skips it once its newest observation is too old.
@@ -20,8 +21,8 @@ Rules, fixed in code rather than chosen per run:
   experiment_id = mwf:live:<task>:<model>:<origin>, so running twice in a week adds nothing, and carries a hash
   of its forecast fields (`verify` recomputes them).
 * Strictly live: the row was created before the first day of its target window (creation date in New York
-  earlier than origin + 1 business day). Rows made from lagged data (EIA, usually) are kept and flagged; a task
-  whose outcome is already in the data is not logged at all.
+  earlier than origin + 1 business day of the live calendar). Rows made from lagged data (EIA, usually) are kept
+  and flagged; a task whose outcome is already in the data is not logged at all.
 * Reproducible: run through `mwf live`, which loads numpy with single-threaded BLAS like the walk-forward scripts,
   so the same code, data and creation time give the same rows hash for hash.
 * Scoring at maturity: y from the data with the walk-forward's target definition; PIT by interpolating the
@@ -39,7 +40,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from pandas.tseries.holiday import USFederalHolidayCalendar
+from pandas.tseries.holiday import AbstractHolidayCalendar, GoodFriday, USFederalHolidayCalendar
 from pandas.tseries.offsets import CustomBusinessDay
 
 from . import MODEL_VERSION
@@ -54,7 +55,18 @@ LEVELS = tuple(round(0.01 * i, 2) for i in range(1, 100))
 QCOLS = [f"q{q:.3f}" for q in LEVELS]            # the keys Predictive.summary writes
 SEED = 20261127                                  # the walk-forward's seed (scripts/run_walkforward.py)
 MAX_STALENESS_DAYS = 14
-BDAY = CustomBusinessDay(calendar=USFederalHolidayCalendar())
+
+
+class LiveCalendar(AbstractHolidayCalendar):
+    """Days with no Treasury yields: the US federal holidays and Good Friday, which is not a federal holiday but shuts
+    the bond market. With the federal calendar alone a Good Friday week waited for a Friday that never came, and the
+    next weekend moved on, so that week's forecasts were never written. The calendar only says whether more days of a
+    week are due and when a target window starts; origins and outcomes come from the data, so a holiday that does
+    have data (Good Friday on a jobs-report day, 31 December when 1 January is a Saturday) still works."""
+    rules = USFederalHolidayCalendar.rules + [GoodFriday]
+
+
+BDAY = CustomBusinessDay(calendar=LiveCalendar())
 NY = "America/New_York"
 ID_COLS = ["experiment_id", "task", "series", "kind", "h", "units", "model", "family", "dist", "origin", "data_through",
            "created_at", "strictly_live", "window_start_est", "target_end_est", "n_train", "mean", "std"]

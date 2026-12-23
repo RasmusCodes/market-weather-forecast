@@ -131,7 +131,8 @@ newer data reproduces the published holdout; newer observations only feed the li
 `scripts/weekly_live.py` keeps the ledger going every weekend. It runs `mwf live`, checks that no row on record
 changed, then commits and pushes, so the push time on GitHub shows that each forecast existed before its outcome.
 A series whose download fails stays on its last table, and the run's log, status file and commit message say so.
-Treasury rows count as strictly live only when they are written between Friday's data and Monday. Research terminal:
+Treasury rows count as strictly live only when they are written between the week's last data (Friday's, or Thursday's
+on Good Friday) and the next business day, usually Monday. Research terminal:
 `python -m http.server -d web` and open the printed address. Local API: `pip install -e ".[api]"`, then `mwf serve`.
 
 ## Data and publication rule

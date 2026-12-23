@@ -21,7 +21,7 @@
     "created_at": {"type": "string", "format": "date-time", "description": "UTC time the row was written"},
     "strictly_live": {"type": "boolean", "description": "created (New York date) before origin + 1 business day: no part of the outcome existed yet"},
     "window_start_est": {"type": "string", "format": "date"},
-    "target_end_est": {"type": "string", "format": "date", "description": "estimated with the US federal holiday calendar; the real date is target_end"},
+    "target_end_est": {"type": "string", "format": "date", "description": "estimated with the live calendar (US federal holidays plus Good Friday); the real date is target_end"},
     "n_train": {"type": "integer"},
     "mean": {"type": "number"},
     "std": {"type": "number", "minimum": 0},

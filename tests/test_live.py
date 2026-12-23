@@ -29,6 +29,15 @@ def test_last_complete_origin_skips_an_unfinished_week():
     assert to_fri[L.last_complete_origin(to_fri)] == pd.Timestamp("2026-12-11")
     to_wed = pd.bdate_range("2026-11-02", "2026-12-09")         # Wednesday: that week is not over
     assert to_wed[L.last_complete_origin(to_wed)] == pd.Timestamp("2026-12-04")
+    # Good Friday is no federal holiday, but the bond market shuts: the week of 2027-03-26 ends on Thursday, and a
+    # weekend run is before Monday's window (the federal calendar alone waited for Friday and lost the week)
+    to_thu = pd.bdate_range("2027-03-01", "2027-03-25")
+    assert to_thu[L.last_complete_origin(to_thu)] == pd.Timestamp("2027-03-25")
+    assert pd.Timestamp("2027-03-25") + L.BDAY == pd.Timestamp("2027-03-29")
+    # a calendar holiday that has data still ends its week: Good Friday 2034, 31 December 2027 (1 January is a Saturday)
+    for first, last in (("2034-03-01", "2034-04-07"), ("2027-12-01", "2027-12-31")):
+        days = pd.bdate_range(first, last)
+        assert days[L.last_complete_origin(days)] == pd.Timestamp(last)
 
 
 @pytest.fixture()
